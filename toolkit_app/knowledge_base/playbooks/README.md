@@ -12,6 +12,9 @@ Only keep procedures that have been run successfully in Creo and confirmed with 
 - `2026-04-02_creo_toolkit_successful_origin_datum_plane_offset.md`
 - `2026-04-02_creo_toolkit_successful_plane_offset_datum_plane.md`
 - `2026-04-03_creo_toolkit_successful_plane_sketch_extrude_interface.md`
+- `2026-04-03_creo_toolkit_current_interface_catalog.md`
+- `2026-04-03_creo_toolkit_successful_plane_rectangle_sketch_interface.md`
+- `2026-04-03_creo_toolkit_mandatory_sketch_stability_rule.md`
 
 ## Project Rules
 
@@ -22,3 +25,4 @@ Only keep procedures that have been run successfully in Creo and confirmed with 
 - Before implementing or modifying a Creo feature path, first map it to an official sample structure.
 - If no matching official sample structure is identified, do not improvise the element tree or creation flow in the main execution path.
 - Prefer stable rollback over speculative implementation when a path is not yet aligned to an official sample.
+- All sketch-stage work must follow the mandatory sketch stability rule before any profile geometry is committed.

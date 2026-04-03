@@ -107,6 +107,71 @@ Future agents should treat sketch-first protrusion on newly created datum planes
   Compatibility alias for the same rectangle route.
   Future agents should prefer `create_plane_sketch_extrude`.
 
+## Sketch Interface Contract
+
+Future agents should treat standalone sketch creation as a separate packaged capability, not as an accidental side-effect of extrusion:
+
+- `create_plane_rectangle_sketch`
+  Use when the user wants:
+  create new datum planes first, then create a rectangle sketch on those planes, but do not extrude yet.
+  Queue form:
+  `action=create_plane_rectangle_sketch;profile=rectangle;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W}`
+  Semantics:
+  1. create the placement datum plane
+  2. create the orientation datum plane
+  3. create the rectangle sketch feature on those planes
+  4. stop before protrusion
+  Current stable profile:
+  `profile=rectangle`
+  Official basis:
+  `UgDatumCreate.c`, `TestDtmPln.c`, `SketchFeatureCreate.c`
+
+## Secondary Feature Interface Contract
+
+Future agents should treat the following feature interfaces as the current executable secondary-feature set in this project:
+
+- `create_centered_through_hole`
+  Queue form:
+  `action=create_centered_through_hole;diameter={D}`
+  Semantics:
+  create a centered straight through-hole on the active solid.
+  Official basis:
+  `UgHoleCreate.c`
+
+- `create_centered_slot_cut`
+  Queue form:
+  `action=create_centered_slot_cut;slot_length={L};slot_width={W}`
+  Semantics:
+  create a centered slot cut on the active solid.
+  Official basis:
+  `SketchFeatureCreate.c`, `TestExtrude.c`, `UgSktExtrusionCut.c`
+
+- `create_primary_round`
+  Queue form:
+  `action=create_primary_round;radius={R}`
+  Semantics:
+  collect the current primary candidate edges and create a round feature.
+  Official basis:
+  `UgEdgeRoundCreate.c`, `UgRoundTemplate.c`
+
+- `create_secondary_slot_cut`
+  Queue form:
+  `action=create_secondary_slot_cut;slot_length={L};slot_width={W}`
+  Semantics:
+  apply an additional centered slot-cut pass using the same stable slot pipeline.
+
+- `create_secondary_round`
+  Queue form:
+  `action=create_secondary_round;radius={R}`
+  Semantics:
+  apply an additional round pass using the same stable round pipeline.
+
+- `save_current_model`
+  Queue form:
+  `action=save_current_model;suggestedName={name}`
+  Compatibility alias:
+  `action=save_model;suggestedName={name}`
+
 ## Examples
 
 ### 1) 长方体
@@ -173,6 +238,36 @@ Plan:
 
 ```txt
 action=create_plane_sketch_extrude;profile=rectangle;reference=FRONT;offset=6.000;orient_reference=TOP;orient_offset=10.000;length=80.000;width=50.000;height=20.000
+```
+
+### 4b) New Plane + Sketch Only
+
+```txt
+action=create_plane_rectangle_sketch;profile=rectangle;reference=FRONT;offset=6.000;orient_reference=TOP;orient_offset=10.000;length=80.000;width=50.000
+```
+
+### 5) Hole
+
+```txt
+action=create_centered_through_hole;diameter=8.000
+```
+
+### 6) Slot Cut
+
+```txt
+action=create_centered_slot_cut;slot_length=30.000;slot_width=10.000
+```
+
+### 7) Round
+
+```txt
+action=create_primary_round;radius=2.000
+```
+
+### 8) Save
+
+```txt
+action=save_current_model;suggestedName=demo_result
 ```
 
 ## Source Files

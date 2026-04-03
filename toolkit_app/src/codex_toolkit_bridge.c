@@ -2628,6 +2628,107 @@ static ProError CodexPopulateRectangleSectionEntitiesAt(
     return ProSectionEntityAdd(section, (Pro2dEntdef *)&line, &entity_id);
 }
 
+static ProError CodexPopulateHexagonSection(ProSection section, double size, double unused_value)
+{
+    ProError status;
+    ProWSecerror sec_errors = NULL;
+    Pro2dLinedef line;
+    ProSectionShape shape = PRO_SECSHAPE_EMPTY;
+    int entity_id = -1;
+    double radius;
+    double points[6][2];
+    int i;
+
+    (void)unused_value;
+    if (size <= 0.0)
+    {
+        return PRO_TK_BAD_INPUTS;
+    }
+
+    radius = size / 2.0;
+    points[0][0] = radius;
+    points[0][1] = 0.0;
+    points[1][0] = radius / 2.0;
+    points[1][1] = radius * 0.8660254037844386;
+    points[2][0] = -radius / 2.0;
+    points[2][1] = radius * 0.8660254037844386;
+    points[3][0] = -radius;
+    points[3][1] = 0.0;
+    points[4][0] = -radius / 2.0;
+    points[4][1] = -radius * 0.8660254037844386;
+    points[5][0] = radius / 2.0;
+    points[5][1] = -radius * 0.8660254037844386;
+
+    memset(&line, 0, sizeof(line));
+    line.type = PRO_2D_LINE;
+    for (i = 0; i < 6; ++i)
+    {
+        int next = (i + 1) % 6;
+        line.end1[0] = points[i][0];
+        line.end1[1] = points[i][1];
+        line.end2[0] = points[next][0];
+        line.end2[1] = points[next][1];
+        status = ProSectionEntityAdd(section, (Pro2dEntdef *)&line, &entity_id);
+        if (status != PRO_TK_NO_ERROR)
+        {
+            return status;
+        }
+    }
+
+    status = ProSectionEpsilonSet(section, 0.1);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    status = ProSecerrorAlloc(&sec_errors);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    status = ProSectionAutodim(section, &sec_errors);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        ProSecerrorFree(&sec_errors);
+        return status;
+    }
+
+    status = ProSectionRegenerate(section, &sec_errors);
+    ProSecerrorFree(&sec_errors);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    status = ProSectionShapeGet(section, &shape);
+    if (status == PRO_TK_NO_ERROR)
+    {
+        char shape_line[96];
+        snprintf(shape_line, sizeof(shape_line), "hexagon_section_shape=%d", (int)shape);
+        CodexAppendDebugFile(shape_line);
+    }
+
+    return PRO_TK_NO_ERROR;
+}
+
+static ProError CodexBuildHexagonSection(ProSection *section, double size, double unused_value)
+{
+    ProError status = ProSection2DAlloc(section);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    status = CodexPopulateHexagonSection(*section, size, unused_value);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        ProSectionFree(section);
+    }
+
+    return status;
+}
+
 static ProError CodexComputeSectionAnchorFromSketchRef(
     ProSection section,
     ProSelection sketch_plane_sel,
@@ -4273,6 +4374,10 @@ static ProError CodexPopulateSectionForBuilder(
     if (section_builder == CodexBuildCircleSection)
     {
         return CodexPopulateCircleSection(section, primary_size, secondary_size);
+    }
+    if (section_builder == CodexBuildHexagonSection)
+    {
+        return CodexPopulateHexagonSection(section, primary_size, secondary_size);
     }
     if (section_builder == CodexBuildRibSection)
     {
@@ -7389,6 +7494,7 @@ static ProError CodexCreateSketchExtrudeFeature(
     double primary_size,
     double secondary_size,
     double depth,
+    int sketch_only,
     int feature_type,
     CodexSectionBuilderFn section_builder,
     const wchar_t *place_plane_name,
@@ -7454,6 +7560,10 @@ static ProError CodexCreateSketchExtrudeFeature(
         char line[192];
         snprintf(line, sizeof(line), "feature_branch=%s; primary=%.3f; secondary=%.3f; depth=%.3f", mode_label, primary_size, secondary_size, depth);
         CodexAppendDebugFile(line);
+    }
+    if (sketch_only)
+    {
+        CodexAppendDebugFile("sketch_only_mode=1");
     }
 
     if (place_plane_name != NULL && place_plane_name[0] != L'\0')
@@ -7628,7 +7738,7 @@ static ProError CodexCreateSketchExtrudeFeature(
         }
         if (status != PRO_TK_NO_ERROR) goto cleanup_new;
     }
-    else if (section_builder == CodexBuildRectangleSection && place_plane_name != NULL && place_plane_name[0] != L'\0')
+    else if (section_builder == CodexBuildRectangleSection || section_builder == CodexBuildHexagonSection)
     {
         ProSelection rect_proj_refs[2] = {NULL, NULL};
         const wchar_t *fallback_ref_name = L"RIGHT";
@@ -7649,13 +7759,21 @@ static ProError CodexCreateSketchExtrudeFeature(
         if (status == PRO_TK_NO_ERROR)
         {
             status = ProSectionEntityFromProjection(section, rect_proj_refs[0], &projected_ref_ids[0]);
-            CodexAppendStageStatus(stage_log, sizeof(stage_log), "project_rectangle_ref0", status);
+            CodexAppendStageStatus(
+                stage_log,
+                sizeof(stage_log),
+                section_builder == CodexBuildHexagonSection ? "project_polygon_ref0" : "project_rectangle_ref0",
+                status);
             CodexCheckpointDebug(stage_log);
         }
         if (status == PRO_TK_NO_ERROR)
         {
             status = ProSectionEntityFromProjection(section, rect_proj_refs[1], &projected_ref_ids[1]);
-            CodexAppendStageStatus(stage_log, sizeof(stage_log), "project_rectangle_ref1", status);
+            CodexAppendStageStatus(
+                stage_log,
+                sizeof(stage_log),
+                section_builder == CodexBuildHexagonSection ? "project_polygon_ref1" : "project_rectangle_ref1",
+                status);
             CodexCheckpointDebug(stage_log);
         }
         if (rect_proj_refs[0] != NULL) ProSelectionFree(&rect_proj_refs[0]);
@@ -7684,13 +7802,22 @@ static ProError CodexCreateSketchExtrudeFeature(
     CodexCheckpointDebug(stage_log);
     if (status != PRO_TK_NO_ERROR) goto cleanup_new;
 
-    status = CodexCreateExternalSketchProtrusion(solid, &sketch_feature, depth, &ext_errors, ext_debug, sizeof(ext_debug));
-    CodexAppendStageStatus(stage_log, sizeof(stage_log), "create_external_sketch_protrusion", status);
-    if (ext_debug[0] != '\0')
+    if (!sketch_only)
     {
-        CodexAppendText(stage_log, sizeof(stage_log), ext_debug);
+        status = CodexCreateExternalSketchProtrusion(solid, &sketch_feature, depth, &ext_errors, ext_debug, sizeof(ext_debug));
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "create_external_sketch_protrusion", status);
+        if (ext_debug[0] != '\0')
+        {
+            CodexAppendText(stage_log, sizeof(stage_log), ext_debug);
+        }
+        CodexCheckpointDebug(stage_log);
     }
-    CodexCheckpointDebug(stage_log);
+    else
+    {
+        status = PRO_TK_NO_ERROR;
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "skip_external_sketch_protrusion", status);
+        CodexCheckpointDebug(stage_log);
+    }
 
 cleanup_new:
     if (out_errors != NULL && errors.error_number > 0)
@@ -8046,6 +8173,7 @@ static ProError CodexCreateRectangleSketchCurve(
         length,
         width,
         height,
+        0,
         PRO_FEAT_FIRST_FEAT,
         CodexBuildRectangleSection,
         NULL,
@@ -8073,11 +8201,39 @@ static ProError CodexCreateRectangleSketchCurveOnNamedPlanes(
         length,
         width,
         height,
+        0,
         PRO_FEAT_FIRST_FEAT,
         CodexBuildRectangleSection,
         place_plane_name,
         orient_plane_name,
         "rectangle_on_named_planes",
+        "build_rectangle_section",
+        out_errors,
+        debug_log,
+        debug_log_size);
+}
+
+static ProError CodexCreateRectangleSketchOnlyOnNamedPlanes(
+    ProSolid solid,
+    double length,
+    double width,
+    const wchar_t *place_plane_name,
+    const wchar_t *orient_plane_name,
+    ProErrorlist *out_errors,
+    char *debug_log,
+    size_t debug_log_size)
+{
+    return CodexCreateSketchExtrudeFeature(
+        solid,
+        length,
+        width,
+        0.0,
+        1,
+        PRO_FEAT_FIRST_FEAT,
+        CodexBuildRectangleSection,
+        place_plane_name,
+        orient_plane_name,
+        "rectangle_sketch_only_on_named_planes",
         "build_rectangle_section",
         out_errors,
         debug_log,
@@ -8097,12 +8253,38 @@ static ProError CodexCreateCylinderFeature(
         diameter,
         0.0,
         height,
+        0,
         PRO_FEAT_FIRST_FEAT,
         CodexBuildCircleSection,
         NULL,
         NULL,
         "cylinder",
         "build_cylinder_section",
+        out_errors,
+        debug_log,
+        debug_log_size);
+}
+
+static ProError CodexCreateHexPrismFeature(
+    ProSolid solid,
+    double size,
+    double height,
+    ProErrorlist *out_errors,
+    char *debug_log,
+    size_t debug_log_size)
+{
+    return CodexCreateSketchExtrudeFeature(
+        solid,
+        size,
+        0.0,
+        height,
+        0,
+        PRO_FEAT_FIRST_FEAT,
+        CodexBuildHexagonSection,
+        NULL,
+        NULL,
+        "hex_prism",
+        "build_hexagon_section",
         out_errors,
         debug_log,
         debug_log_size);
@@ -8122,6 +8304,7 @@ static ProError CodexCreateBracketFeature(
         length,
         width,
         height,
+        0,
         PRO_FEAT_FIRST_FEAT,
         CodexBuildBracketSection,
         NULL,
@@ -9475,6 +9658,7 @@ static ProError CodexCreateBracketRibFeature(
         length,
         width,
         height,
+        0,
         PRO_FEAT_PROTRUSION,
         CodexBuildRibSection,
         NULL,
@@ -9974,6 +10158,13 @@ typedef struct CodexQueuedActions
     char datum_plane_chain_reference[64];
     char datum_plane_chain_offset1[64];
     char datum_plane_chain_offset2[64];
+    char sketch_profile[32];
+    char sketch_reference[64];
+    char sketch_offset[64];
+    char sketch_orient_reference[64];
+    char sketch_orient_offset[64];
+    char sketch_length[64];
+    char sketch_width[64];
     char extrude_profile[32];
     char extrude_reference[64];
     char extrude_offset[64];
@@ -10003,6 +10194,8 @@ typedef struct CodexQueuedActions
     char phone_camera_length[64];
     char phone_camera_width[64];
     char phone_camera_height[64];
+    char hex_size[64];
+    char hex_height[64];
     char block_length[64];
     char block_width[64];
     char block_height[64];
@@ -10042,6 +10235,9 @@ static const CodexCapabilitySpec CODEX_CAPABILITY_SPECS[] =
     {"create_origin_datum_plane", "origin_datum_plane", "ready", "TestDtmPln default csys-offset datum plane"},
     {"create_plane_offset_datum_plane", "plane_offset_datum_plane", "ready", "UgDatumCreate named plane offset datum plane"},
     {"create_two_offset_planes", "two_offset_planes", "ready", "UgDatumCreate chained plane offset datum planes"},
+    {"create_plane_rectangle_sketch", "plane_rectangle_sketch", "ready", "UgDatumCreate/TestDtmPln + SketchFeatureCreate sketch-only rectangle feature"},
+    {"create_rect_block", "solid_block", "ready", "UgSktFirstFeatureCreate/TestExtrude"},
+    {"create_hex_prism", "solid_hex_prism", "ready", "SketchFeatureCreate/TestExtrude + custom 2D polygon section"},
     {"create_plane_sketch_extrude", "plane_sketch_extrude", "ready", "UgDatumCreate/TestDtmPln + UgSktFirstFeatureCreate/SketchFeatureCreate external sketch protrusion"},
     {"create_block_on_new_planes", "block_on_new_planes", "ready", "plane offset datum creation + sketch-first external protrusion"},
     {"test_custom_planes", "custom_sketch_planes_preflight", "ready", "custom seed/path preflight only"},
@@ -10049,14 +10245,23 @@ static const CodexCapabilitySpec CODEX_CAPABILITY_SPECS[] =
     {"test_custom_plane_orient", "custom_sketch_plane_orient", "ready", "ugdatumcreate/TestDtmPln isolated orient-plane validation"},
     {"test_custom_plane_aux", "custom_sketch_plane_aux", "ready", "ugdatumcreate/TestDtmPln isolated aux-plane validation"},
     {"create_block", "solid_block", "ready", "UgSktFirstFeatureCreate/TestExtrude"},
+    {"create_circular_base", "solid_cylinder", "ready", "SketchFeatureCreate/TestExtrude"},
     {"create_cylinder", "solid_cylinder", "ready", "SketchFeatureCreate/TestExtrude"},
+    {"create_u_bracket", "bracket_family", "ready", "UgSktFirstFeatureCreate/TestExtrude/SketchFeatureCreate"},
     {"create_bracket", "bracket_family", "ready", "UgSktFirstFeatureCreate/TestExtrude/SketchFeatureCreate"},
+    {"create_phone_body", "phone_family", "ready", "UgSktFirstFeatureCreate/TestExtrude + staged sketch -> external sketch protrusion"},
     {"create_phone", "phone_family", "ready", "UgSktFirstFeatureCreate/TestExtrude + staged sketch -> external sketch protrusion"},
+    {"create_centered_through_hole", "through_hole", "ready", "UgHoleCreate-style centered hole tree in current bridge"},
     {"create_through_hole", "through_hole", "planned", "UgHoleCreate"},
+    {"create_centered_slot_cut", "slot_cut", "ready", "SketchFeatureCreate/TestExtrude + staged sketch -> external sketch cut"},
     {"cut_slot", "cut_slot", "ready", "SketchFeatureCreate/TestExtrude + staged sketch -> external sketch cut"},
+    {"create_secondary_slot_cut", "slot_cut_secondary", "ready", "SketchFeatureCreate/TestExtrude + staged sketch -> external sketch cut"},
     {"pattern_hole", "pattern_hole", "planned", "Pattern samples + UgHoleCreate"},
+    {"create_primary_round", "edge_round", "ready", "UgEdgeRoundCreate/UgRoundTemplate"},
     {"round_edge", "edge_round", "ready", "UgEdgeRoundCreate/UgRoundTemplate"},
+    {"create_secondary_round", "edge_round_secondary", "ready", "UgEdgeRoundCreate/UgRoundTemplate"},
     {"chamfer_edge", "edge_chamfer", "planned", "UgEdgeChamferCreate"},
+    {"save_current_model", "save_model", "ready", "Creo Toolkit save flow"},
     {"set_reference_strategy", "reference_strategy", "ready", "SKETCH_PLAYBOOK / official sketch references"}
 };
 
@@ -10123,12 +10328,14 @@ static CodexExecutionMode CodexDetermineExecutionMode(const CodexQueuedActions *
     has_build_action =
         CodexActionHasValue(actions->datum_plane_reference) ||
         CodexActionHasValue(actions->datum_plane_chain_reference) ||
+        CodexActionHasValue(actions->sketch_reference) ||
         CodexActionHasValue(actions->extrude_reference) ||
         CodexActionHasValue(actions->plane_block_reference) ||
         CodexActionHasValue(actions->test_custom_planes) ||
         CodexActionHasValue(actions->test_custom_plane_place) ||
         CodexActionHasValue(actions->test_custom_plane_orient) ||
         CodexActionHasValue(actions->test_custom_plane_aux) ||
+        CodexActionHasValue(actions->hex_size) ||
         CodexActionHasValue(actions->phone_length) ||
         CodexActionHasValue(actions->bracket_length) ||
         CodexActionHasValue(actions->block_length) ||
@@ -10165,6 +10372,17 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
     {
         CodexExtractActionValue(line, "name=", actions->part_name, sizeof(actions->part_name));
     }
+    else if (strcmp(action, "create_rect_block") == 0)
+    {
+        CodexExtractActionValue(line, "length=", actions->block_length, sizeof(actions->block_length));
+        CodexExtractActionValue(line, "width=", actions->block_width, sizeof(actions->block_width));
+        CodexExtractActionValue(line, "height=", actions->block_height, sizeof(actions->block_height));
+    }
+    else if (strcmp(action, "create_hex_prism") == 0)
+    {
+        CodexExtractActionValue(line, "size=", actions->hex_size, sizeof(actions->hex_size));
+        CodexExtractActionValue(line, "height=", actions->hex_height, sizeof(actions->hex_height));
+    }
     else if (strcmp(action, "create_datum_plane") == 0)
     {
         strncpy(actions->datum_plane_mode, "plane", sizeof(actions->datum_plane_mode) - 1);
@@ -10193,6 +10411,17 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
         CodexExtractActionValue(line, "reference=", actions->datum_plane_chain_reference, sizeof(actions->datum_plane_chain_reference));
         CodexExtractActionValue(line, "offset1=", actions->datum_plane_chain_offset1, sizeof(actions->datum_plane_chain_offset1));
         CodexExtractActionValue(line, "offset2=", actions->datum_plane_chain_offset2, sizeof(actions->datum_plane_chain_offset2));
+    }
+    else if (strcmp(action, "create_plane_rectangle_sketch") == 0)
+    {
+        strncpy(actions->sketch_profile, "rectangle", sizeof(actions->sketch_profile) - 1);
+        CodexExtractActionValue(line, "profile=", actions->sketch_profile, sizeof(actions->sketch_profile));
+        CodexExtractActionValue(line, "reference=", actions->sketch_reference, sizeof(actions->sketch_reference));
+        CodexExtractActionValue(line, "offset=", actions->sketch_offset, sizeof(actions->sketch_offset));
+        CodexExtractActionValue(line, "orient_reference=", actions->sketch_orient_reference, sizeof(actions->sketch_orient_reference));
+        CodexExtractActionValue(line, "orient_offset=", actions->sketch_orient_offset, sizeof(actions->sketch_orient_offset));
+        CodexExtractActionValue(line, "length=", actions->sketch_length, sizeof(actions->sketch_length));
+        CodexExtractActionValue(line, "width=", actions->sketch_width, sizeof(actions->sketch_width));
     }
     else if (strcmp(action, "create_plane_sketch_extrude") == 0)
     {
@@ -10253,12 +10482,33 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
         CodexExtractActionValue(line, "width=", actions->block_width, sizeof(actions->block_width));
         CodexExtractActionValue(line, "height=", actions->block_height, sizeof(actions->block_height));
     }
+    else if (strcmp(action, "create_circular_base") == 0)
+    {
+        CodexExtractActionValue(line, "diameter=", actions->cylinder_diameter, sizeof(actions->cylinder_diameter));
+        CodexExtractActionValue(line, "height=", actions->cylinder_height, sizeof(actions->cylinder_height));
+    }
+    else if (strcmp(action, "create_u_bracket") == 0)
+    {
+        CodexExtractActionValue(line, "length=", actions->bracket_length, sizeof(actions->bracket_length));
+        CodexExtractActionValue(line, "width=", actions->bracket_width, sizeof(actions->bracket_width));
+        CodexExtractActionValue(line, "height=", actions->bracket_height, sizeof(actions->bracket_height));
+        CodexExtractActionValue(line, "ribs=", actions->bracket_ribs, sizeof(actions->bracket_ribs));
+    }
     else if (strcmp(action, "create_bracket") == 0)
     {
         CodexExtractActionValue(line, "length=", actions->bracket_length, sizeof(actions->bracket_length));
         CodexExtractActionValue(line, "width=", actions->bracket_width, sizeof(actions->bracket_width));
         CodexExtractActionValue(line, "height=", actions->bracket_height, sizeof(actions->bracket_height));
         CodexExtractActionValue(line, "ribs=", actions->bracket_ribs, sizeof(actions->bracket_ribs));
+    }
+    else if (strcmp(action, "create_phone_body") == 0)
+    {
+        CodexExtractActionValue(line, "length=", actions->phone_length, sizeof(actions->phone_length));
+        CodexExtractActionValue(line, "width=", actions->phone_width, sizeof(actions->phone_width));
+        CodexExtractActionValue(line, "thickness=", actions->phone_thickness, sizeof(actions->phone_thickness));
+        CodexExtractActionValue(line, "camera_length=", actions->phone_camera_length, sizeof(actions->phone_camera_length));
+        CodexExtractActionValue(line, "camera_width=", actions->phone_camera_width, sizeof(actions->phone_camera_width));
+        CodexExtractActionValue(line, "camera_height=", actions->phone_camera_height, sizeof(actions->phone_camera_height));
     }
     else if (strcmp(action, "create_phone") == 0)
     {
@@ -10281,11 +10531,29 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
         CodexExtractActionValue(line, "spacing=", actions->hole_spacing, sizeof(actions->hole_spacing));
         CodexExtractActionValue(line, "placement=", actions->hole_placement, sizeof(actions->hole_placement));
     }
+    else if (strcmp(action, "create_centered_through_hole") == 0)
+    {
+        CodexExtractActionValue(line, "diameter=", actions->hole_diameter, sizeof(actions->hole_diameter));
+        CodexExtractActionValue(line, "count=", actions->hole_count, sizeof(actions->hole_count));
+        CodexExtractActionValue(line, "spacing=", actions->hole_spacing, sizeof(actions->hole_spacing));
+        CodexExtractActionValue(line, "placement=", actions->hole_placement, sizeof(actions->hole_placement));
+    }
+    else if (strcmp(action, "create_centered_slot_cut") == 0)
+    {
+        CodexExtractActionValue(line, "slot_width=", actions->slot_width, sizeof(actions->slot_width));
+        CodexExtractActionValue(line, "slot_length=", actions->slot_length, sizeof(actions->slot_length));
+        CodexExtractActionValue(line, "placement=", actions->slot_placement, sizeof(actions->slot_placement));
+    }
     else if (strcmp(action, "cut_slot") == 0)
     {
         CodexExtractActionValue(line, "slot_width=", actions->slot_width, sizeof(actions->slot_width));
         CodexExtractActionValue(line, "slot_length=", actions->slot_length, sizeof(actions->slot_length));
         CodexExtractActionValue(line, "placement=", actions->slot_placement, sizeof(actions->slot_placement));
+    }
+    else if (strcmp(action, "create_secondary_slot_cut") == 0)
+    {
+        CodexExtractActionValue(line, "slot_width=", actions->slot2_width, sizeof(actions->slot2_width));
+        CodexExtractActionValue(line, "slot_length=", actions->slot2_length, sizeof(actions->slot2_length));
     }
     else if (strcmp(action, "cut_slot_secondary") == 0)
     {
@@ -10302,6 +10570,14 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
     {
         CodexExtractActionValue(line, "radius=", actions->round_radius, sizeof(actions->round_radius));
     }
+    else if (strcmp(action, "create_primary_round") == 0)
+    {
+        CodexExtractActionValue(line, "radius=", actions->round_radius, sizeof(actions->round_radius));
+    }
+    else if (strcmp(action, "create_secondary_round") == 0)
+    {
+        CodexExtractActionValue(line, "radius=", actions->round2_radius, sizeof(actions->round2_radius));
+    }
     else if (strcmp(action, "round_edge_secondary") == 0)
     {
         CodexExtractActionValue(line, "radius=", actions->round2_radius, sizeof(actions->round2_radius));
@@ -10315,6 +10591,10 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
         CodexExtractActionValue(line, "mode=", actions->reference_strategy, sizeof(actions->reference_strategy));
     }
     else if (strcmp(action, "save_model") == 0)
+    {
+        CodexExtractActionValue(line, "suggestedName=", actions->save_name, sizeof(actions->save_name));
+    }
+    else if (strcmp(action, "save_current_model") == 0)
     {
         CodexExtractActionValue(line, "suggestedName=", actions->save_name, sizeof(actions->save_name));
     }
@@ -10732,7 +11012,7 @@ static int CodexExecutePendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value
         snprintf(
             debug_header,
             sizeof(debug_header),
-            "part=%s; requested=%s; analyze=%s; datum_mode=%s; datum_ref=%s; datum_offset=%s; datum_chain_ref=%s; datum_chain_offsets=%s,%s; extrude_profile=%s; extrude_ref=%s; extrude_offsets=%s,%s; extrude_size=%sx%sx%s; plane_block_ref=%s; plane_block_offsets=%s,%s; plane_block_size=%sx%sx%s; custom_planes=%s; custom_place=%s; custom_orient=%s; custom_aux=%s; bracket=%sx%sx%s;ribs=%s; phone=%sx%sx%s;camera=%sx%sx%s; block=%sx%sx%s; cylinder=%sx%s; hole=%s; slot=%sx%s",
+            "part=%s; requested=%s; analyze=%s; datum_mode=%s; datum_ref=%s; datum_offset=%s; datum_chain_ref=%s; datum_chain_offsets=%s,%s; sketch_profile=%s; sketch_ref=%s; sketch_offsets=%s,%s; sketch_size=%sx%s; extrude_profile=%s; extrude_ref=%s; extrude_offsets=%s,%s; extrude_size=%sx%sx%s; plane_block_ref=%s; plane_block_offsets=%s,%s; plane_block_size=%sx%sx%s; custom_planes=%s; custom_place=%s; custom_orient=%s; custom_aux=%s; bracket=%sx%sx%s;ribs=%s; phone=%sx%sx%s;camera=%sx%sx%s; block=%sx%sx%s; cylinder=%sx%s; hole=%s; slot=%sx%s",
             active_part_name,
             CodexActionHasValue(actions.part_name) ? actions.part_name : "(none)",
             CodexActionHasValue(actions.analyze_current_solid) ? actions.analyze_current_solid : "0",
@@ -10742,6 +11022,12 @@ static int CodexExecutePendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value
             CodexActionHasValue(actions.datum_plane_chain_reference) ? actions.datum_plane_chain_reference : "(none)",
             CodexActionHasValue(actions.datum_plane_chain_offset1) ? actions.datum_plane_chain_offset1 : "(default:6)",
             CodexActionHasValue(actions.datum_plane_chain_offset2) ? actions.datum_plane_chain_offset2 : "(default:4)",
+            CodexActionHasValue(actions.sketch_profile) ? actions.sketch_profile : "(none)",
+            CodexActionHasValue(actions.sketch_reference) ? actions.sketch_reference : "(none)",
+            CodexActionHasValue(actions.sketch_offset) ? actions.sketch_offset : "(default:6)",
+            CodexActionHasValue(actions.sketch_orient_offset) ? actions.sketch_orient_offset : "(default:10)",
+            CodexActionHasValue(actions.sketch_length) ? actions.sketch_length : "(none)",
+            CodexActionHasValue(actions.sketch_width) ? actions.sketch_width : "(none)",
             CodexActionHasValue(actions.extrude_profile) ? actions.extrude_profile : "(none)",
             CodexActionHasValue(actions.extrude_reference) ? actions.extrude_reference : "(none)",
             CodexActionHasValue(actions.extrude_offset) ? actions.extrude_offset : "(default:6)",
@@ -10806,6 +11092,95 @@ static int CodexExecutePendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value
     if (exec_mode == CODEX_EXEC_MODE_ANALYZE_ONLY)
     {
         CodexAppendDebugFile("stage=skip_build_due_to_analyze_only_mode");
+    }
+    else if (CodexActionHasValue(actions.sketch_reference))
+    {
+        const char *sketch_profile = CodexActionHasValue(actions.sketch_profile) ? actions.sketch_profile : "rectangle";
+        const char *place_ref_src = actions.sketch_reference;
+        const char *orient_ref_src = CodexActionHasValue(actions.sketch_orient_reference) ? actions.sketch_orient_reference : "TOP";
+        double place_offset = CodexActionHasValue(actions.sketch_offset) ? CodexActionToDouble(actions.sketch_offset) : 6.0;
+        double orient_offset = CodexActionHasValue(actions.sketch_orient_offset) ? CodexActionToDouble(actions.sketch_orient_offset) : 10.0;
+        double length = CodexActionHasValue(actions.sketch_length) ? CodexActionToDouble(actions.sketch_length) : 80.0;
+        double width = CodexActionHasValue(actions.sketch_width) ? CodexActionToDouble(actions.sketch_width) : 50.0;
+        wchar_t place_ref_w[64];
+        wchar_t orient_ref_w[64];
+        char create_place_log[512] = "";
+        char create_orient_log[512] = "";
+        char sketch_log[768] = "";
+        ProErrorlist local_errors;
+
+        memset(place_ref_w, 0, sizeof(place_ref_w));
+        memset(orient_ref_w, 0, sizeof(orient_ref_w));
+        memset(&local_errors, 0, sizeof(local_errors));
+
+        CodexAppendDebugFile("stage=before_plane_sketch_create");
+        if (_stricmp(sketch_profile, "rectangle") != 0)
+        {
+            custom_plane_status = PRO_TK_UNSUPPORTED;
+            snprintf(sketch_log, sizeof(sketch_log), "; unsupported sketch profile=%s; current packaged sketch interface supports rectangle only", sketch_profile);
+        }
+        else if (MultiByteToWideChar(CP_UTF8, 0, place_ref_src, -1, place_ref_w, (int)(sizeof(place_ref_w) / sizeof(place_ref_w[0]))) <= 0)
+        {
+            custom_plane_status = PRO_TK_BAD_INPUTS;
+            CodexAppendDebugFile("plane_sketch_place_reference_utf8_to_wide_failed");
+        }
+        else if (MultiByteToWideChar(CP_UTF8, 0, orient_ref_src, -1, orient_ref_w, (int)(sizeof(orient_ref_w) / sizeof(orient_ref_w[0]))) <= 0)
+        {
+            custom_plane_status = PRO_TK_BAD_INPUTS;
+            CodexAppendDebugFile("plane_sketch_orient_reference_utf8_to_wide_failed");
+        }
+        else
+        {
+            custom_plane_status = CodexCreateDatumPlaneFromNamedReference(
+                solid,
+                place_ref_w,
+                place_offset,
+                L"CDEX_SKETCH_PLACE_ONLY",
+                create_place_log,
+                sizeof(create_place_log));
+            if (custom_plane_status == PRO_TK_NO_ERROR)
+            {
+                custom_plane_status = CodexCreateDatumPlaneFromNamedReference(
+                    solid,
+                    orient_ref_w,
+                    orient_offset,
+                    L"CDEX_SKETCH_ORIENT_ONLY",
+                    create_orient_log,
+                    sizeof(create_orient_log));
+            }
+            if (custom_plane_status == PRO_TK_NO_ERROR)
+            {
+                custom_plane_status = CodexCreateRectangleSketchOnlyOnNamedPlanes(
+                    solid,
+                    length,
+                    width,
+                    L"CDEX_SKETCH_PLACE_ONLY",
+                    L"CDEX_SKETCH_ORIENT_ONLY",
+                    &local_errors,
+                    sketch_log,
+                    sizeof(sketch_log));
+            }
+        }
+        CodexAppendDebugFile("stage=after_plane_sketch_create");
+        if (custom_plane_status == PRO_TK_NO_ERROR)
+        {
+            char fragment[256];
+            snprintf(
+                fragment,
+                sizeof(fragment),
+                "; plane sketch created profile=%s ref=%s place=%.3f orient=%.3f size=%.3fx%.3f",
+                sketch_profile,
+                place_ref_src,
+                place_offset,
+                orient_offset,
+                length,
+                width);
+            CodexAppendText(summary, sizeof(summary), fragment);
+        }
+        else
+        {
+            CodexAppendFeatureFailureSummary(summary, sizeof(summary), "plane sketch", custom_plane_status, &local_errors, sketch_log[0] != '\0' ? sketch_log : create_orient_log[0] != '\0' ? create_orient_log : create_place_log);
+        }
     }
     else if (CodexActionHasValue(actions.datum_plane_chain_reference))
     {
@@ -11218,6 +11593,45 @@ static int CodexExecutePendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value
         else
         {
             CodexAppendFeatureFailureSummary(summary, sizeof(summary), "phone body", phone_status, &phone_errors, phone_debug);
+        }
+    }
+    else if (CodexActionHasValue(actions.hex_size))
+    {
+        CodexAppendDebugFile("stage=before_hex_prism_creation");
+        block_status = CodexCreateHexPrismFeature(
+            solid,
+            CodexActionToDouble(actions.hex_size),
+            CodexActionHasValue(actions.hex_height) ? CodexActionToDouble(actions.hex_height) : 20.0,
+            &block_errors,
+            block_debug,
+            sizeof(block_debug));
+        CodexAppendDebugFile("stage=after_hex_prism_creation");
+        if (block_status == PRO_TK_NO_ERROR)
+        {
+            CodexAppendText(summary, sizeof(summary), "; hex prism feature created");
+            if (CodexActionHasValue(actions.round_radius))
+            {
+                CodexAppendDebugFile("stage=before_round_creation");
+                round_status = CodexCreatePrimaryRoundEdges(
+                    solid,
+                    CodexActionToDouble(actions.round_radius),
+                    &round_errors,
+                    round_debug,
+                    sizeof(round_debug));
+                CodexAppendDebugFile("stage=after_round_creation");
+                if (round_status == PRO_TK_NO_ERROR)
+                {
+                    CodexAppendText(summary, sizeof(summary), "; round created");
+                }
+                else
+                {
+                    CodexAppendFeatureFailureSummary(summary, sizeof(summary), "round", round_status, &round_errors, round_debug);
+                }
+            }
+        }
+        else
+        {
+            CodexAppendFeatureFailureSummary(summary, sizeof(summary), "hex prism", block_status, &block_errors, block_debug);
         }
     }
     else if (CodexActionHasValue(actions.bracket_length) &&
