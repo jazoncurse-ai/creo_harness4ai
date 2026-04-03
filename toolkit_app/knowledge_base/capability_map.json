@@ -1,0 +1,415 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-03-21",
+  "scope": "natural-language-to-queue-action-to-Bohr (Darwin) capability map",
+  "execution_lead": {
+    "canonical_name": "Darwin",
+    "alias": "Bohr",
+    "agent_id": "019d1121-47d4-7560-adb7-14c29953ce95"
+  },
+  "mainline": {
+    "activeBracketRibRoute": "ribs=3 staged sketch -> external sketch protrusion",
+    "disabledBracketRibRoute": "ribs=2 known crash path"
+  },
+  "queuedActionFields": [
+    "datum_plane",
+    "datum_plane_mode",
+    "hole",
+    "slot",
+    "pattern",
+    "round",
+    "chamfer",
+    "reference_strategy"
+  ],
+  "layers": {
+    "hubble": "natural language intake, validation, and hot-reload routing",
+    "planner": "intent -> stable action protocol",
+    "bohr": "Creo TOOLKIT execution"
+  },
+  "queue_contract": {
+    "format": "pending_actions.txt queue lines",
+    "recommended_step_order": [
+      "create_part",
+      "base_feature",
+      "secondary_feature_or_holes",
+      "save_model"
+    ],
+    "fields": [
+      "action",
+      "id",
+      "params"
+    ],
+    "policy": [
+      "Hubble should emit only ready or explicitly planned actions.",
+      "Bohr should execute only the capability modules listed here.",
+      "Experimental bracket rib variants should be clearly labeled before execution."
+    ]
+  },
+  "datum_plane_interfaces": {
+    "default_mode": "plane",
+    "plane_offset": {
+      "action": "create_plane_offset_datum_plane",
+      "when_to_use": "reference is an existing plane or planar face",
+      "queue_form": "action=create_plane_offset_datum_plane;reference={plane_name};offset={d}",
+      "direction_rule": "offset direction is the reference plane normal; no extra direction parameter is required",
+      "official_basis": [
+        "UgDatumCreate.c",
+        "TestDtmPln.c",
+        "ProDtmPln.h"
+      ],
+      "status": "ready"
+    },
+    "origin_offset": {
+      "action": "create_origin_datum_plane",
+      "when_to_use": "request is based on origin/default csys directional construction",
+      "queue_form": "action=create_origin_datum_plane;axis=FRONT/TOP/RIGHT;offset={d}",
+      "direction_rule": "FRONT/TOP/RIGHT map to default csys X/Y/Z",
+      "official_basis": [
+        "TestDtmPln.c",
+        "UtilTree.c",
+        "ProDtmPln.h"
+      ],
+      "status": "ready"
+    },
+    "generic_action": {
+      "action": "create_datum_plane",
+      "recommended_form": "action=create_datum_plane;mode=plane;reference={plane_name};offset={d}"
+    }
+  },
+  "extrude_interfaces": {
+    "plane_sketch_extrude": {
+      "action": "create_plane_sketch_extrude",
+      "when_to_use": "user wants new datum planes first and the sketch must be built on the new plane before extrusion",
+      "queue_form": "action=create_plane_sketch_extrude;profile=rectangle;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W};height={H}",
+      "execution_rule": [
+        "create placement datum plane",
+        "create orientation datum plane",
+        "build external sketch on the new planes",
+        "extrude protrusion from that sketch"
+      ],
+      "stable_profile": [
+        "rectangle"
+      ],
+      "official_basis": [
+        "UgDatumCreate.c",
+        "TestDtmPln.c",
+        "UgSktFirstFeatureCreate.c",
+        "SketchFeatureCreate.c",
+        "TestExtrude.c"
+      ],
+      "status": "ready"
+    },
+    "compatibility_alias": {
+      "action": "create_block_on_new_planes",
+      "maps_to": "create_plane_sketch_extrude(profile=rectangle)"
+    }
+  },
+  "source_files": {
+    "planner": [
+      "C:/Users/诸卓成/Documents/Playground/creo_nl_orchestrator.js"
+    ],
+    "bridge": [
+      "C:/Users/诸卓成/Documents/Playground/toolkit_app/src/codex_toolkit_bridge.c"
+    ],
+    "knowledge_base": [
+      "C:/Users/诸卓成/Documents/Playground/toolkit_app/knowledge_base/README.md",
+      "C:/Users/诸卓成/Documents/Playground/toolkit_app/HUBBLE_INTEGRATION.md"
+    ]
+  },
+  "capabilities": [
+    {
+      "intent_family": "part_bootstrap",
+      "nl_intents": [
+        "新建零件",
+        "创建 part",
+        "空白 PART",
+        "named part",
+        "open a part"
+      ],
+      "parser_coverage": "queue_only",
+      "middle_actions": [
+        "action=create_part;name={part_name}"
+      ],
+      "bohr_modules": [
+        "CodexCreatePartFromTemplate",
+        "ProMdlCurrentGet",
+        "ProMdlTypeGet",
+        "ProMdlNameGet"
+      ],
+      "bridge_status": "bootstrap_only",
+      "official_basis": [
+        "Core_of_a_Creo_Toolkit_Application",
+        "Registry_Files",
+        "Linking_Creo_TOOLKIT_Applications"
+      ],
+      "notes": [
+        "This is a bootstrap/context step, not a geometry feature.",
+        "The current queue flow still expects an active PART first."
+      ]
+    },
+    {
+      "intent_family": "solid_block",
+      "nl_intents": [
+        "长方体",
+        "方块",
+        "盒体",
+        "block",
+        "box",
+        "prism"
+      ],
+      "parser_coverage": "current parser can infer LxWxH block dimensions from the prompt",
+      "middle_actions": [
+        "action=create_part;name={part_name}",
+        "action=create_block;length={L};width={W};height={H}",
+        "action=save_model;suggestedName={part_name}"
+      ],
+      "bohr_modules": [
+        "CodexCreateRectangleSketchCurve",
+        "CodexBuildRectangleSection",
+        "CodexCreateSketchExtrudeFeature"
+      ],
+      "bridge_status": "ready",
+      "official_basis": [
+        "UgSktFirstFeatureCreate.c",
+        "SketchFeatureCreate.c",
+        "TestExtrude.c"
+      ],
+      "notes": [
+        "This is the most stable current 3D primitive path in the workspace.",
+        "Prefer this as the default fallback when the user wants a simple solid."
+      ]
+    },
+    {
+      "intent_family": "solid_cylinder",
+      "nl_intents": [
+        "圆柱",
+        "圆柱体",
+        "cylinder",
+        "圆柱形"
+      ],
+      "parser_coverage": "queue_only",
+      "middle_actions": [
+        "action=create_part;name={part_name}",
+        "action=create_cylinder;diameter={D};height={H}",
+        "action=save_model;suggestedName={part_name}"
+      ],
+      "bohr_modules": [
+        "CodexBuildCircleSection",
+        "CodexCreateCylinderFeature",
+        "CodexCreateSketchExtrudeFeature"
+      ],
+      "bridge_status": "ready",
+      "official_basis": [
+        "SketchFeatureCreate.c",
+        "TestExtrude.c"
+      ],
+      "notes": [
+        "Cylinder uses the same sketch-extrude family, but with a circle section instead of a rectangle.",
+        "If the user only gives a diameter and height, this is the preferred mapping."
+      ]
+    },
+    {
+      "intent_family": "bracket_family",
+      "nl_intents": [
+        "支架",
+        "U型支架",
+        "bracket",
+        "support bracket",
+        "带槽支架",
+        "加强筋支架"
+      ],
+      "parser_coverage": "queue_only",
+      "middle_actions": {
+        "base": [
+          "action=create_part;name={part_name}",
+          "action=create_bracket;length={L};width={W};height={H}",
+          "action=save_model;suggestedName={part_name}"
+        ],
+        "ribs=1": [
+          "action=create_part;name={part_name}",
+          "action=create_bracket;length={L};width={W};height={H};ribs=1",
+          "action=save_model;suggestedName={part_name}"
+        ],
+        "ribs=2": [
+          "action=create_part;name={part_name}",
+          "action=create_bracket;length={L};width={W};height={H};ribs=2",
+          "action=save_model;suggestedName={part_name}"
+        ],
+        "ribs=3": [
+          "action=create_part;name={part_name}",
+          "action=create_bracket;length={L};width={W};height={H};ribs=3",
+          "action=save_model;suggestedName={part_name}"
+        ]
+      },
+      "bohr_modules": {
+        "base": [
+          "CodexCreateBracketFeature",
+          "CodexBuildBracketSection",
+          "CodexCreateSketchExtrudeFeature"
+        ],
+        "ribs=1": [
+          "CodexCreateBracketRibFeature"
+        ],
+        "ribs=2": [
+          "CodexCreateBracketSecondFeaturePlaceholder"
+        ],
+        "ribs=3": [
+          "CodexCreateBracketSecondFeatureStagedSketch"
+        ]
+      },
+      "bridge_status": {
+        "base": "ready",
+        "ribs=1": "experimental",
+        "ribs=2": "disabled_known_crash_path",
+        "ribs=3": "active_mainline"
+      },
+      "official_basis": [
+        "UgSktFirstFeatureCreate.c",
+        "SketchFeatureCreate.c",
+        "TestExtrude.c"
+      ],
+      "notes": [
+        "Treat the base bracket as the safe default.",
+        "Rib variants are explicit expert requests and should be labeled by Hubble with the current baseline state.",
+        "Do not silently substitute a rib variant when the user only asked for a bracket.",
+        "The only active rib mainline is ribs=3 staged sketch -> external sketch protrusion.",
+        "The ribs=2 path is a disabled known crash path and should not be recommended."
+      ]
+    },
+    {
+      "intent_family": "through_hole",
+      "nl_intents": [
+        "通孔",
+        "孔",
+        "打孔",
+        "钻孔",
+        "through hole",
+        "bore"
+      ],
+      "parser_coverage": "current parser can recognize a through-hole when diameter and hole keywords are present",
+      "middle_actions": [
+        "action=create_part;name={part_name}",
+        "action=create_through_hole;diameter={D};placement={center|unspecified}",
+        "action=save_model;suggestedName={part_name}"
+      ],
+      "bohr_modules": [
+        "pending_hole_feature_executor"
+      ],
+      "bridge_status": "planned",
+      "official_basis": [
+        "SketchFeatureCreate.c",
+        "TestExtrude.c"
+      ],
+      "notes": [
+        "The inspected bridge dispatcher recognizes the queue field but no dedicated hole executor was confirmed in the current scan.",
+        "Hubble should treat this as a planned capability until Bohr wires a confirmed executor."
+      ]
+    },
+    {
+      "intent_family": "save_model",
+      "nl_intents": [
+        "保存",
+        "另存",
+        "保存模型",
+        "输出模型",
+        "save"
+      ],
+      "parser_coverage": "ready",
+      "middle_actions": [
+        "action=save_model;suggestedName={part_name}"
+      ],
+      "bohr_modules": [
+        "ProMdlSave"
+      ],
+      "bridge_status": "ready",
+      "official_basis": [
+        "Creo TOOLKIT save flow"
+      ],
+      "notes": [
+        "The current bridge saves at the end of execution, but the action should still be explicit in the queue for planning clarity."
+      ]
+    }
+  ],
+  "reserved_extensions": [
+    {
+      "intent_family": "cut_slot",
+      "nl_intents": [
+        "开槽",
+        "中心槽",
+        "slot",
+        "cut slot"
+      ],
+      "middle_actions": [
+        "action=cut_slot;slot_width={W};slot_length={L};placement={center|offset}"
+      ],
+      "bohr_modules": [
+        "not_yet_wired"
+      ],
+      "bridge_status": "planned"
+    },
+    {
+      "intent_family": "pattern_hole",
+      "nl_intents": [
+        "孔阵列",
+        "等分孔",
+        "pattern hole",
+        "hole pattern"
+      ],
+      "middle_actions": [
+        "action=pattern_hole;count={N};diameter={D};placement={pattern_spec}"
+      ],
+      "bohr_modules": [
+        "not_yet_wired"
+      ],
+      "bridge_status": "planned"
+    }
+  ],
+  "example_translations": [
+    {
+      "input": "做一个长120宽80高20的长方体",
+      "middle_actions": [
+        "action=create_part;name=demo_block",
+        "action=create_block;length=120;width=80;height=20",
+        "action=save_model;suggestedName=demo_block"
+      ],
+      "bohr_modules": [
+        "CodexCreateRectangleSketchCurve",
+        "CodexBuildRectangleSection",
+        "CodexCreateSketchExtrudeFeature",
+        "ProMdlSave"
+      ]
+    },
+    {
+      "input": "做一个直径40高80的圆柱",
+      "middle_actions": [
+        "action=create_part;name=demo_cylinder",
+        "action=create_cylinder;diameter=40;height=80",
+        "action=save_model;suggestedName=demo_cylinder"
+      ],
+      "bohr_modules": [
+        "CodexBuildCircleSection",
+        "CodexCreateCylinderFeature",
+        "CodexCreateSketchExtrudeFeature",
+        "ProMdlSave"
+      ]
+    },
+    {
+      "input": "做一个长140宽90高22的U型支架",
+      "middle_actions": [
+        "action=create_part;name=demo_bracket",
+        "action=create_bracket;length=140;width=90;height=22",
+        "action=save_model;suggestedName=demo_bracket"
+      ],
+      "bohr_modules": [
+        "CodexCreateBracketFeature",
+        "CodexBuildBracketSection",
+        "CodexCreateSketchExtrudeFeature",
+        "ProMdlSave"
+      ],
+      "notes": [
+        "If the user explicitly asks for reinforcement, Hubble can choose an experimental ribs variant.",
+        "Otherwise keep the base bracket path."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+# Playbooks
+
+Validated workflows live here.
+
+Only keep procedures that have been run successfully in Creo and confirmed with logs.
+
+## Current Validated Items
+
+- `2026-03-19_creo_toolkit_successful_first_feature.md`
+- `2026-04-01_creo_toolkit_successful_circle_sketch_with_projection_refs.md`
+- `2026-04-02_creo_toolkit_official_sample_first_rule.md`
+- `2026-04-02_creo_toolkit_successful_origin_datum_plane_offset.md`
+- `2026-04-02_creo_toolkit_successful_plane_offset_datum_plane.md`
+- `2026-04-03_creo_toolkit_successful_plane_sketch_extrude_interface.md`
+
+## Project Rules
+
+- Creo TOOLKIT code changes must not depart from official PTC API samples.
+- Official usage rules must be verified against the local Creo TOOLKIT reference directory first: `D:\PTC\Creo10M050\Creo 10.0.5.0\Common Files\protoolkit`.
+- The local official reference directory is the primary authority for API usage in this project; official PTC website content is a secondary supplement when local materials need clarification.
+- Problem solving must prioritize the highest-efficiency convergence path; avoid low-efficiency enumerate-and-guess debugging.
+- Before implementing or modifying a Creo feature path, first map it to an official sample structure.
+- If no matching official sample structure is identified, do not improvise the element tree or creation flow in the main execution path.
+- Prefer stable rollback over speculative implementation when a path is not yet aligned to an official sample.
