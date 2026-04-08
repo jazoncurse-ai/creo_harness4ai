@@ -1,0 +1,522 @@
+<html>
+<head>
+<title>UgDraftTemplate.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+/*---------------------- Pro/Toolkit Includes ------------------------*/
+#include &quot;ProToolkit.h&quot;
+#include &quot;ProFeature.h&quot;
+<a name="anchor-2"></a>#include &quot;ProElemId.h&quot;
+#include &quot;ProExtrude.h&quot;
+#include &quot;ProModFeat.h&quot;
+#include &quot;ProStdSection.h&quot;
+#include &quot;ProElement.h&quot;
+<a name="anchor-3"></a>#include &quot;ProElempath.h&quot;
+#include &quot;ProFeatType.h&quot;
+#include &quot;ProFeatForm.h&quot;
+#include &quot;ProSelection.h&quot;
+#include &quot;ProSection.h&quot;
+<a name="anchor-4"></a>#include &quot;ProModelitem.h&quot;
+
+#include &quot;ProSrfcollection.h&quot;
+#include &quot;ProCrvcollection.h&quot;
+
+<a name="anchor-5"></a>#include &quot;ProDraft.h&quot;
+#include &quot;ProDirection.h&quot;
+
+static ProFileName message_file; 
+
+<a name="anchor-6"></a>#define C_LOG(a) ProTKPrintf (&quot;Status for %s is = %d\n&quot;, a, status ); \
+	ERROR_CHECK( a, &quot;UgDraftCreate.c&quot;, status );
+
+#define C_PRINT(a) ProTKPrintf ( &quot;%s\n&quot;, a);
+
+<a name="anchor-7"></a>/*===============================================================*\
+FUNCTION : UserDraftTemplate()
+PURPOSE  : Template function for creation of Draft features.
+\*===============================================================*/
+ProError UserDraftTemplate()
+<a name="anchor-8"></a>{
+  ProErrorlist            errors;
+  ProMdl                  model;
+  ProSelection            model_sel;
+  ProFeature              feature;
+<a name="anchor-9"></a>  ProFeatureCreateOptions *opts = 0;
+  ProElempath             path;
+  ProElempathItem         path_items[2];
+  ProSection              section;
+  ProAsmcomppath          comp_path;
+<a name="anchor-10"></a>  ProAsmcomppath          *p_comp_path = NULL;
+
+  ProCollection collection;
+  ProCrvcollinstr crv_instr;
+  ProModelitem model_item;
+<a name="anchor-11"></a>  ProReference reference;
+  ProName wide_string; 
+  ProSrfcollinstr srf_instr;
+  ProSrfcollref isntr_ref;
+
+<a name="anchor-12"></a>  ProBoolean is_interactive = PRO_B_TRUE;
+
+  ProElement pro_e_feature_tree;
+  ProElement pro_e_feature_type;
+  ProElement pro_e_std_feature_name;
+<a name="anchor-13"></a>  ProElement pro_e_draft_tweak_or_intersec;
+  ProElement pro_e_draft_extend;
+  ProElement pro_e_draft_split;
+  ProElement pro_e_std_surf_collection_appl;
+  ProElement pro_e_direction_compound;
+<a name="anchor-14"></a>  ProElement pro_e_direction_reference;
+  ProElement pro_e_direction_flip;
+  ProElement pro_e_std_section;
+  ProElement pro_e_std_sec_method;
+  ProElement pro_e_std_sec_select;
+<a name="anchor-15"></a>  ProElement pro_e_std_curve_collection_appl;
+  ProElement pro_e_surf_chain_cmpnd;
+  ProElement pro_e_surf_chain_method;
+  ProElement pro_e_surf_chain_ref_surfs;
+  ProElement pro_e_surf_chain_surf;
+<a name="anchor-16"></a>  ProElement pro_e_std_sec_setup_plane;
+  ProElement pro_e_std_sec_plane_view_dir;
+  ProElement pro_e_std_sec_plane_orient_dir;
+  ProElement pro_e_draft_constant_or_variable;
+  ProElement pro_e_draft_include_tangent;
+<a name="anchor-17"></a>  ProElement pro_e_draft_side_1;
+  ProElement pro_e_draft_neutral_object_type_1;
+  ProElement pro_e_draft_dependent_1;
+  ProElement pro_e_draft_angle_1;
+  ProElement pro_e_draft_angles;
+<a name="anchor-18"></a>  ProElement pro_e_draft_side_2;
+  ProElement pro_e_draft_neutral_object_type_2;
+  ProElement pro_e_draft_dependent_2;
+  ProElement pro_e_draft_angle_2;
+
+<a name="anchor-19"></a>  ProStringToWstring ( message_file, &quot;utilities.txt&quot; ); 
+
+  status = ProMdlCurrentGet (&amp;model);
+  if ( status != PRO_TK_NO_ERROR ) return ( status );
+
+<a name="anchor-20"></a>  /*---------------------------------------------------------------*\
+    Populating root element PRO_E_FEATURE_TREE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_FEATURE_TREE *** &quot; );
+  status = ProElementAlloc ( PRO_E_FEATURE_TREE, &amp;pro_e_feature_tree ); 
+<a name="anchor-21"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_FEATURE_TYPE 
+  \*---------------------------------------------------------------*/
+<a name="anchor-22"></a>  C_PRINT( &quot; *** Processing Element PRO_E_FEATURE_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_FEATURE_TYPE, &amp;pro_e_feature_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_feature_type, PRO_FEAT_DRAFT ); 
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+<a name="anchor-23"></a>  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_feature_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_STD_FEATURE_NAME 
+<a name="anchor-24"></a>    - Optional 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_FEATURE_NAME *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_FEATURE_NAME, &amp;pro_e_std_feature_name );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-25"></a>  ProStringToWstring ( wide_string, &quot;DRAFT_ID_XXX&quot; );
+  status = ProElementWstringSet (  pro_e_std_feature_name, wide_string );
+  C_LOG( &quot; ProElementWstringSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_std_feature_name );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-26"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DRAFT_TWEAK_OR_INTERSEC 
+    - Optional ( valid for pre Pro/E WildFire 2.0 draft features
+  \*---------------------------------------------------------------*/
+<a name="anchor-27"></a>  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_TWEAK_OR_INTERSEC *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_TWEAK_OR_INTERSEC, &amp;pro_e_draft_tweak_or_intersec );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_draft_tweak_or_intersec, PRO_DRAFT_UI_TWEAK );
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+<a name="anchor-28"></a>  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_draft_tweak_or_intersec );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DRAFT_EXTEND 
+<a name="anchor-29"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_EXTEND *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_EXTEND, &amp;pro_e_draft_extend );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_draft_extend, PRO_DRAFT_UI_NO_EXTEND );
+<a name="anchor-30"></a>  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_draft_extend );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-31"></a>    Populating  element PRO_E_DRAFT_SPLIT 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_SPLIT *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_SPLIT, &amp;pro_e_draft_split );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-32"></a>  status = ProElementIntegerSet ( pro_e_draft_split, PRO_DRAFT_UI_SPLIT_NONE );
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_draft_split );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-33"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_STD_SURF_COLLECTION_APPL 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_SURF_COLLECTION_APPL *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_SURF_COLLECTION_APPL, &amp;pro_e_std_surf_collection_appl );
+<a name="anchor-34"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProSrfcollectionAlloc ( &amp;collection );
+  C_LOG( &quot; ProSrfcollectionAlloc&quot; );
+  status = ProSrfcollinstrAlloc ( 1, PRO_B_FALSE, &amp;srf_instr );
+  C_LOG( &quot; ProSrfcollinstrAlloc&quot; );
+<a name="anchor-35"></a>  status = ProSrfcollinstrIncludeSet ( srf_instr, 1 );
+  C_LOG( &quot; ProSrfcollinstrIncludeSet&quot; );
+  if ( is_interactive == PRO_B_TRUE )
+  {
+    ProSelection *sel_array;
+<a name="anchor-36"></a>    int n_sel_array;
+
+    ProTKPrintf(&quot; Please select surface,sldface,qltface SURFACE to be drafted \n&quot;); 
+    status = ProMessageDisplay ( message_file, &quot;USER Select reference.&quot; );
+    C_LOG( &quot; ProMessageDisplay&quot; );
+<a name="anchor-37"></a>    status = ProSelect ( &quot;surface,sldface,qltface&quot;, 1, NULL, NULL, NULL, NULL,
+        &amp;sel_array, &amp;n_sel_array );
+    C_LOG( &quot; ProSelect&quot; );
+
+    if ( n_sel_array &lt;= 0 )
+<a name="anchor-38"></a>      return PRO_TK_GENERAL_ERROR;
+  
+    status = ProSelectionToReference ( sel_array[0], &amp;reference );
+    C_LOG( &quot; ProSelectionToReference&quot; );
+  }
+<a name="anchor-39"></a>  else
+  {
+    status = ProModelitemInit ( model, 117, PRO_SURFACE, &amp;model_item );
+    C_LOG( &quot; ProModelitemInit&quot; );
+    status = ProReferenceAlloc ( &amp;reference );
+<a name="anchor-40"></a>    C_LOG( &quot; ProReferenceAlloc&quot; );
+    status = ProReferenceSet ( reference, NULL, &amp;model_item );
+    C_LOG( &quot; ProReferenceSet&quot; );
+  }
+  status = ProSrfcollrefAlloc ( PRO_SURFCOLL_REF_SINGLE, reference, &amp;isntr_ref );
+<a name="anchor-41"></a>  C_LOG( &quot; ProSrfcollrefAlloc&quot; );
+  status = ProSrfcollinstrReferenceAdd ( srf_instr, isntr_ref );
+  C_LOG( &quot; ProSrfcollinstrReferenceAdd&quot; );
+  status = ProSrfcollectionInstructionAdd ( collection, srf_instr );
+  C_LOG( &quot; ProSrfcollectionInstructionAdd&quot; );
+<a name="anchor-42"></a>  status = ProElementCollectionSet( pro_e_std_surf_collection_appl, collection );
+  C_LOG( &quot; ProElementCollectionSet &quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_std_surf_collection_appl );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-43"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DIRECTION_COMPOUND 
+    			 |-- PRO_E_DIRECTION_REFERENCE 
+    			 |-- PRO_E_DIRECTION_FLIP
+  \*---------------------------------------------------------------*/
+<a name="anchor-44"></a>  C_PRINT( &quot; *** Processing Element PRO_E_DIRECTION_COMPOUND *** &quot; );
+  status = ProElementAlloc ( PRO_E_DIRECTION_COMPOUND, &amp;pro_e_direction_compound );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_direction_compound  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-45"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DIRECTION_REFERENCE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DIRECTION_REFERENCE *** &quot; );
+<a name="anchor-46"></a>  status = ProElementAlloc ( PRO_E_DIRECTION_REFERENCE, &amp;pro_e_direction_reference );
+  C_LOG( &quot; ProElementAlloc &quot; );
+
+  if ( is_interactive == PRO_B_TRUE )
+  {
+<a name="anchor-47"></a>    ProSelection *sel_array;
+    int n_sel_array;
+
+    ProTKPrintf(&quot; Please select edge,curve,axis DRAFT DIRECTION \n&quot;); 
+    status = ProMessageDisplay ( message_file, &quot;USER Select reference.&quot; );
+<a name="anchor-48"></a>    C_LOG( &quot; ProMessageDisplay&quot; );
+    status = ProSelect ( &quot;edge,curve,axis&quot;, 1, NULL, NULL, NULL, NULL,
+        &amp;sel_array, &amp;n_sel_array );
+    C_LOG( &quot; ProSelect&quot; );
+
+<a name="anchor-49"></a>    if ( n_sel_array &lt;= 0 )
+      return PRO_TK_GENERAL_ERROR;
+  
+    status = ProSelectionToReference ( sel_array[0], &amp;reference );
+    C_LOG( &quot; ProSelectionToReference&quot; );
+<a name="anchor-50"></a>  }
+  else
+  {
+    status = ProModelitemInit ( model, 118, PRO_EDGE, &amp;model_item );
+    C_LOG( &quot; ProModelitemInit&quot; );
+<a name="anchor-51"></a>    status = ProReferenceAlloc ( &amp;reference );
+    C_LOG( &quot; ProReferenceAlloc&quot; );
+    status = ProReferenceSet ( reference, NULL, &amp;model_item );
+    C_LOG( &quot; ProReferenceSet&quot; );
+  }
+<a name="anchor-52"></a>  status = ProElementReferenceSet( pro_e_direction_reference, reference );
+  C_LOG( &quot; ProElementReferenceSet &quot; );
+  status = ProElemtreeElementAdd ( pro_e_direction_compound, NULL, pro_e_direction_reference );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-53"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DIRECTION_FLIP 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DIRECTION_FLIP *** &quot; );
+  status = ProElementAlloc ( PRO_E_DIRECTION_FLIP, &amp;pro_e_direction_flip );
+<a name="anchor-54"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_direction_flip, 
+				  PRO_DIRECTION_FLIP_ALONG ); 
+  /* ProDirectionFlipOption :: ProDirection.h */ 
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+<a name="anchor-55"></a>  status = ProElemtreeElementAdd ( pro_e_direction_compound, NULL, pro_e_direction_flip );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_STD_SECTION
+<a name="anchor-56"></a>    			  |-- PRO_E_SEC_USE_SKETCH
+    - Optional for the current feature ( no split ) 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_SECTION *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_SECTION, &amp;pro_e_std_section );
+<a name="anchor-57"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_std_section  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-58"></a>    Populating  element PRO_E_DRAFT_CONSTANT_OR_VARIABLE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_CONSTANT_OR_VARIABLE *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_CONSTANT_OR_VARIABLE, &amp;pro_e_draft_constant_or_variable );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-59"></a>  status = ProElementIntegerSet ( pro_e_draft_constant_or_variable, PRO_DRAFT_UI_CONSTANT ); 
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_draft_constant_or_variable );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-60"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_STD_CURVE_COLLECTION_APPL 
+    - Optional 
+  \*---------------------------------------------------------------*/
+<a name="anchor-61"></a>  C_PRINT( &quot; *** Processing Element PRO_E_STD_CURVE_COLLECTION_APPL *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_CURVE_COLLECTION_APPL, &amp;pro_e_std_curve_collection_appl );
+  C_LOG( &quot; ProElementAlloc &quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-62"></a>    Populating  element PRO_E_DRAFT_INCLUDE_TANGENT 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_INCLUDE_TANGENT *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_INCLUDE_TANGENT, &amp;pro_e_draft_include_tangent );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-63"></a>  status = ProElementIntegerSet ( pro_e_draft_include_tangent, PRO_DRAFT_UI_INC_TANG );
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_draft_include_tangent );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-64"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DRAFT_SIDE_1 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_SIDE_1 *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_SIDE_1, &amp;pro_e_draft_side_1 );
+<a name="anchor-65"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_draft_side_1  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-66"></a>    Populating  element PRO_E_DRAFT_NEUTRAL_OBJECT_TYPE_1 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_NEUTRAL_OBJECT_TYPE_1 *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_NEUTRAL_OBJECT_TYPE_1, &amp;pro_e_draft_neutral_object_type_1 );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-67"></a>  status = ProElementIntegerSet ( pro_e_draft_neutral_object_type_1, PRO_DRAFT_UI_CURVE );
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_draft_side_1, NULL, pro_e_draft_neutral_object_type_1 );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-68"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_STD_CURVE_COLLECTION_APPL 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_CURVE_COLLECTION_APPL *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_CURVE_COLLECTION_APPL, &amp;pro_e_std_curve_collection_appl );
+<a name="anchor-69"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProCrvcollectionAlloc ( &amp;collection );
+  C_LOG( &quot; ProCrvcollectionAlloc&quot; );
+  status = ProCrvcollinstrAlloc ( PRO_CURVCOLL_ADD_ONE_INSTR, &amp;crv_instr );
+  C_LOG( &quot; ProCrvcollinstrAlloc&quot; );
+<a name="anchor-70"></a>  status = ProCrvcollinstrAttributeSet ( crv_instr, 0 );
+  C_LOG( &quot; ProCrvcollinstrAttributeSet&quot; );
+  if ( is_interactive == PRO_B_TRUE )
+  {
+    ProSelection *sel_array;
+<a name="anchor-71"></a>    int n_sel_array;
+
+    ProTKPrintf(&quot; Please select edge,curve,axis DRAFT HINGE \n&quot;); 
+    status = ProMessageDisplay ( message_file, &quot;USER Select reference.&quot; );
+    C_LOG( &quot; ProMessageDisplay&quot; );
+<a name="anchor-72"></a>    status = ProSelect ( &quot;edge,curve&quot;, 1, NULL, NULL, NULL, NULL,
+        &amp;sel_array, &amp;n_sel_array );
+    C_LOG( &quot; ProSelect&quot; );
+
+    if ( n_sel_array &lt;= 0 )
+<a name="anchor-73"></a>      return PRO_TK_GENERAL_ERROR;
+  
+    status = ProSelectionToReference ( sel_array[0], &amp;reference );
+    C_LOG( &quot; ProSelectionToReference&quot; );
+  }
+<a name="anchor-74"></a>  else
+  {
+    status = ProModelitemInit ( model, 99, PRO_EDGE, &amp;model_item );
+    C_LOG( &quot; ProModelitemInit&quot; );
+    status = ProReferenceAlloc ( &amp;reference );
+<a name="anchor-75"></a>    C_LOG( &quot; ProReferenceAlloc&quot; );
+    status = ProReferenceSet ( reference, NULL, &amp;model_item );
+    C_LOG( &quot; ProReferenceSet&quot; );
+  }
+  status = ProCrvcollinstrReferenceAdd ( crv_instr, reference );
+<a name="anchor-76"></a>  C_LOG( &quot; ProCrvcollinstrReferenceAdd&quot; );
+  status = ProCrvcollectionInstructionAdd ( collection, crv_instr );
+  C_LOG( &quot; ProCrvcollectionInstructionAdd&quot; );
+  status = ProElementCollectionSet( pro_e_std_curve_collection_appl, collection );
+  C_LOG( &quot; ProElementCollectionSet &quot; );
+<a name="anchor-77"></a>  status = ProElemtreeElementAdd ( pro_e_draft_side_1, NULL, pro_e_std_curve_collection_appl );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DRAFT_DEPENDENT_1 
+<a name="anchor-78"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_DEPENDENT_1 *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_DEPENDENT_1, &amp;pro_e_draft_dependent_1 );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_draft_dependent_1, PRO_DRAFT_UI_INDEPENDENT );
+<a name="anchor-79"></a>  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_draft_side_1, NULL, pro_e_draft_dependent_1 );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-80"></a>    Populating  element PRO_E_DRAFT_ANGLE_1 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_ANGLE_1 *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_ANGLE_1, &amp;pro_e_draft_angle_1 );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-81"></a>  status = ProElementDoubleSet (  pro_e_draft_angle_1, 10.000000 );
+  C_LOG( &quot; ProElementDoubleSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_draft_side_1, NULL, pro_e_draft_angle_1 );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-82"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DRAFT_ANGLES 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_ANGLES *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_ANGLES, &amp;pro_e_draft_angles );
+<a name="anchor-83"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_draft_side_1, NULL, pro_e_draft_angles  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-84"></a>    Populating  element PRO_E_DRAFT_SIDE_2 
+    - Optional 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_SIDE_2 *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_SIDE_2, &amp;pro_e_draft_side_2 );
+<a name="anchor-85"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_draft_side_2  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-86"></a>    Populating  element PRO_E_DRAFT_NEUTRAL_OBJECT_TYPE_2 
+    - Optional 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_NEUTRAL_OBJECT_TYPE_2 *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_NEUTRAL_OBJECT_TYPE_2, &amp;pro_e_draft_neutral_object_type_2 );
+<a name="anchor-87"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_draft_neutral_object_type_2, PRO_DRAFT_UI_NO_NEUT );
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_draft_side_2, NULL, pro_e_draft_neutral_object_type_2 );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-88"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_STD_CURVE_COLLECTION_APPL
+    - Optional  
+  \*---------------------------------------------------------------*/
+<a name="anchor-89"></a>  C_PRINT( &quot; *** Processing Element PRO_E_STD_CURVE_COLLECTION_APPL *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_CURVE_COLLECTION_APPL, &amp;pro_e_std_curve_collection_appl );
+  C_LOG( &quot; ProElementAlloc &quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-90"></a>    Populating  element PRO_E_DRAFT_DEPENDENT_2 
+    - Optional 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_DEPENDENT_2 *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_DEPENDENT_2, &amp;pro_e_draft_dependent_2 );
+<a name="anchor-91"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_draft_dependent_2, PRO_DRAFT_UI_INDEPENDENT );
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_draft_side_2, NULL, pro_e_draft_dependent_2 );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-92"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DRAFT_ANGLE_2
+    - Optional  
+  \*---------------------------------------------------------------*/
+<a name="anchor-93"></a>  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_ANGLE_2 *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_ANGLE_2, &amp;pro_e_draft_angle_2 );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementDoubleSet (  pro_e_draft_angle_2, 1.000000 );
+  C_LOG( &quot; ProElementDoubleSet&quot; );
+<a name="anchor-94"></a>  status = ProElemtreeElementAdd ( pro_e_draft_side_2, NULL, pro_e_draft_angle_2 );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_DRAFT_ANGLES 
+<a name="anchor-95"></a>    - Optional 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DRAFT_ANGLES *** &quot; );
+  status = ProElementAlloc ( PRO_E_DRAFT_ANGLES, &amp;pro_e_draft_angles );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-96"></a>  status = ProElemtreeElementAdd ( pro_e_draft_side_2, NULL, pro_e_draft_angles  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Creating feature in the current model.
+<a name="anchor-97"></a>  \*---------------------------------------------------------------*/
+  status = ProMdlToModelitem( model, &amp;model_item ); 
+  status = ProSelectionAlloc (p_comp_path, &amp;model_item,
+			      &amp;model_sel);
+  
+<a name="anchor-98"></a>
+  status = ProArrayAlloc(1,sizeof(ProFeatureCreateOptions),
+    1, (ProArray*)&amp;opts);
+
+  opts[0]= PRO_FEAT_CR_DEFINE_MISS_ELEMS;
+<a name="anchor-99"></a>
+  status = ProFeatureWithoptionsCreate (model_sel, pro_e_feature_tree,
+    opts, PRO_REGEN_NO_FLAGS, &amp;feature, &amp;errors);
+  C_LOG (&quot; ProFeatureWithoptionsCreate&quot;); 
+
+<a name="anchor-100"></a>  status = ProArrayFree((ProArray*)&amp;opts);
+  
+/*---------------------------------------------------------------*\
+    Free up the allocated memory.
+\*---------------------------------------------------------------*/ 
+<a name="anchor-101"></a>  
+  status = ProElementFree (&amp;pro_e_feature_tree ); 
+  C_LOG (&quot; ProElementFree&quot;); 
+  
+  return (status);
+<a name="anchor-102"></a>}
+
+#undef C_LOG
+#undef C_PRINT
+</pre>
+</body>
+</html>

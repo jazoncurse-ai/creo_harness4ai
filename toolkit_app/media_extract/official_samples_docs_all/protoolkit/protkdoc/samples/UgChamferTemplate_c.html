@@ -1,0 +1,426 @@
+<html>
+<head>
+<title>UgChamferTemplate.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+/*---------------------- Pro/Toolkit Includes ------------------------*/
+#include &quot;ProToolkit.h&quot;
+#include &quot;ProFeature.h&quot;
+<a name="anchor-2"></a>#include &quot;ProElemId.h&quot;
+#include &quot;ProExtrude.h&quot;
+#include &quot;ProModFeat.h&quot;
+#include &quot;ProStdSection.h&quot;
+#include &quot;ProElement.h&quot;
+<a name="anchor-3"></a>#include &quot;ProElempath.h&quot;
+#include &quot;ProFeatType.h&quot;
+#include &quot;ProFeatForm.h&quot;
+#include &quot;ProSelection.h&quot;
+#include &quot;ProSection.h&quot;
+<a name="anchor-4"></a>#include &quot;ProModelitem.h&quot;
+
+#include &quot;ProSrfcollection.h&quot;
+#include &quot;ProCrvcollection.h&quot;
+#include &quot;ProRound.h&quot;
+<a name="anchor-5"></a>#include &quot;ProChamfer.h&quot;
+#include &lt;ProSolid.h>
+
+static ProFileName message_file; 
+
+<a name="anchor-6"></a>#define C_LOG(a) ProTKPrintf (&quot;Status for %s is = %d\n&quot;, a, status ); \
+	ERROR_CHECK( a, &quot;UgChamferCreate.c&quot;, status );
+
+#define C_PRINT(a) ProTKPrintf ( &quot;%s\n&quot;, a);
+
+<a name="anchor-7"></a>/*===============================================================*\
+FUNCTION : UserChamferTemplate()
+PURPOSE  : Template function for creation of Chamfer features.
+\*===============================================================*/
+ProError UserChamferTemplate()
+<a name="anchor-8"></a>{
+  ProErrorlist            errors;
+  ProMdl                  model;
+  ProSelection            model_sel;
+  ProFeature              feature;
+<a name="anchor-9"></a>  ProFeatureCreateOptions *opts = 0;
+  ProElempath             path;
+  ProElempathItem         path_items[2];
+  ProSection              section;
+  ProAsmcomppath          comp_path;
+<a name="anchor-10"></a>  ProAsmcomppath          *p_comp_path = NULL;
+
+  ProCollection collection;
+  ProCrvcollinstr instr;
+  ProModelitem model_item;
+<a name="anchor-11"></a>  ProReference reference;
+  ProName wide_string; 
+
+  ProBoolean is_interactive = PRO_B_TRUE;
+  
+<a name="anchor-12"></a>  ProElement pro_e_feature_tree;
+  ProElement pro_e_feature_type;
+  ProElement pro_e_std_feature_name;
+  ProElement pro_e_rndch_sets;
+  ProElement pro_e_rndch_set;
+<a name="anchor-13"></a>  ProElement pro_e_rndch_dimensional_schema;
+  ProElement pro_e_rndch_chamfer_shape;
+  ProElement pro_e_rndch_shape_options;
+  ProElement pro_e_rndch_variable_radius;
+  ProElement pro_e_rndch_compound_conic;
+<a name="anchor-14"></a>  ProElement pro_e_rndch_conic_type;
+  ProElement pro_e_rndch_conic_value;
+  ProElement pro_e_rndch_conic_dep_opt;
+  ProElement pro_e_rndch_references;
+  ProElement pro_e_rndch_reference_type;
+<a name="anchor-15"></a>  ProElement pro_e_std_curve_collection_appl;
+  ProElement pro_e_rndch_compound_spine;
+  ProElement pro_e_rndch_ball_spine;
+  ProElement pro_e_rndch_compound_ext_options;
+  ProElement pro_e_rndch_auto_blend;
+<a name="anchor-16"></a>  ProElement pro_e_rndch_radii;
+  ProElement pro_e_rndch_radius;
+  ProElement pro_e_rndch_leg1;
+  ProElement pro_e_rndch_leg_type;
+  ProElement pro_e_rndch_leg_value;
+<a name="anchor-17"></a>  ProElement pro_e_rndch_leg2;
+  ProElement pro_e_rndch_attach_type;
+  ProElement pro_e_rndch_transitions;
+
+  ProStringToWstring ( message_file, &quot;utilities.txt&quot; ); 
+<a name="anchor-18"></a>
+  status = ProMdlCurrentGet (&amp;model);
+  if ( status != PRO_TK_NO_ERROR ) return ( status );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-19"></a>    Populating root element PRO_E_FEATURE_TREE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_FEATURE_TREE *** &quot; );
+  status = ProElementAlloc ( PRO_E_FEATURE_TREE, &amp;pro_e_feature_tree ); 
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-20"></a>
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_FEATURE_TYPE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_FEATURE_TYPE *** &quot; );
+<a name="anchor-21"></a>  status = ProElementAlloc ( PRO_E_FEATURE_TYPE, &amp;pro_e_feature_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_feature_type, PRO_FEAT_CHAMFER ); 
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_feature_type );
+<a name="anchor-22"></a>  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_STD_FEATURE_NAME 
+    - Optional 
+<a name="anchor-23"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_FEATURE_NAME *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_FEATURE_NAME, &amp;pro_e_std_feature_name );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  ProStringToWstring ( wide_string, &quot;CHAMFER_ID_XXX&quot; );
+<a name="anchor-24"></a>  status = ProElementWstringSet (  pro_e_std_feature_name, wide_string );
+  C_LOG( &quot; ProElementWstringSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_std_feature_name );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-25"></a>  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_SETS 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_SETS *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_SETS, &amp;pro_e_rndch_sets );
+<a name="anchor-26"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_rndch_sets  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-27"></a>    Populating element PRO_E_RNDCH_SET 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_SET *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_SET, &amp;pro_e_rndch_set );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-28"></a>  status = ProElemtreeElementAdd ( pro_e_rndch_sets, NULL, pro_e_rndch_set  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_DIMENSIONAL_SCHEMA 
+<a name="anchor-29"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_DIMENSIONAL_SCHEMA *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_DIMENSIONAL_SCHEMA, &amp;pro_e_rndch_dimensional_schema );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_rndch_dimensional_schema, PRO_CHM_D_X_D ); 
+<a name="anchor-30"></a>  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_set, NULL, pro_e_rndch_dimensional_schema );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-31"></a>    Populating element PRO_E_RNDCH_CHAMFER_SHAPE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_CHAMFER_SHAPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_CHAMFER_SHAPE, &amp;pro_e_rndch_chamfer_shape );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-32"></a>  status = ProElementIntegerSet ( pro_e_rndch_chamfer_shape, PRO_CHM_OFFSET_SURFACE ); 
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_set, NULL, pro_e_rndch_chamfer_shape );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-33"></a>  /*---------------------------------------------------------------*\
+    Following elements are &quot;not required&quot; for Chamfer , but are 
+    &quot;required&quot; for the Round Feature
+    - but a copy of the chamfer element tree extracted from a chamfer 
+      feature will contain these elements
+<a name="anchor-34"></a>    0- PRO_E_RNDCH_SHAPE_OPTIONS
+    1- PRO_E_RNDCH_VARIABLE_RADIUS :: ProRound.h mentions it &quot;not used&quot; 
+    2- PRO_E_RNDCH_COMPOUND_CONIC
+    3- PRO_E_RNDCH_CONIC_TYPE
+    4- PRO_E_RNDCH_CONIC_VALUE
+<a name="anchor-35"></a>    5- PRO_E_RNDCH_CONIC_DEP_OPT
+  \*---------------------------------------------------------------*/
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_REFERENCES 
+<a name="anchor-36"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_REFERENCES *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_REFERENCES, &amp;pro_e_rndch_references );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_set, NULL, pro_e_rndch_references  );
+<a name="anchor-37"></a>  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_REFERENCE_TYPE 
+    This element is &quot;not required&quot; for Chamfer , but is 
+<a name="anchor-38"></a>    &quot;required&quot; for the Round Feature
+    - but a copy of the chamfer element tree extracted from a chamfer 
+      feature will contain these elements
+  \*---------------------------------------------------------------*/
+  /*
+<a name="anchor-39"></a>  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_REFERENCE_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_REFERENCE_TYPE, &amp;pro_e_rndch_reference_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_rndch_reference_type, PRO_ROUND_REF_EDGE ); [ default ]
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+<a name="anchor-40"></a>  status = ProElemtreeElementAdd ( pro_e_rndch_references, NULL, pro_e_rndch_reference_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  */ 
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-41"></a>    Populating element PRO_E_STD_CURVE_COLLECTION_APPL 
+    - One by one curve collection for edges to be chamfered 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_CURVE_COLLECTION_APPL *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_CURVE_COLLECTION_APPL, &amp;pro_e_std_curve_collection_appl );
+<a name="anchor-42"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProCrvcollectionAlloc ( &amp;collection );
+  C_LOG( &quot; ProCrvcollectionAlloc&quot; );
+  status = ProCrvcollinstrAlloc ( PRO_CURVCOLL_ADD_ONE_INSTR, &amp;instr ); 
+  C_LOG( &quot; ProCrvcollinstrAlloc&quot; );
+<a name="anchor-43"></a>  if ( is_interactive == PRO_B_TRUE )
+  {
+    ProSelection *sel_array; 
+    int n_sel_array; 
+
+<a name="anchor-44"></a>    ProTKPrintf(&quot; Please select edge for CHAMFER  \n&quot;);
+    status = ProMessageDisplay ( message_file, &quot;USER Select reference.&quot; );
+    C_LOG( &quot; ProMessageDisplay&quot; );
+    status = ProSelect ( &quot;edge,curve&quot;, 1, NULL, NULL, NULL, NULL, 
+	&amp;sel_array, &amp;n_sel_array ); 
+<a name="anchor-45"></a>    C_LOG( &quot; ProSelect&quot; );
+
+    if ( n_sel_array &lt;= 0 ) 
+      return PRO_TK_GENERAL_ERROR; 
+    
+<a name="anchor-46"></a>    status = ProSelectionToReference ( sel_array[0], &amp;reference ); 
+    C_LOG( &quot; ProSelectionToReference&quot; );
+  }
+  else
+  {
+<a name="anchor-47"></a>    status = ProModelitemInit ( model, 55, PRO_EDGE, &amp;model_item );
+    C_LOG( &quot; ProModelitemInit&quot; );
+    status = ProReferenceAlloc ( &amp;reference );
+    C_LOG( &quot; ProReferenceAlloc&quot; );
+    status = ProReferenceSet ( reference, NULL, &amp;model_item );
+<a name="anchor-48"></a>    C_LOG( &quot; ProReferenceSet&quot; );
+  }
+  status = ProCrvcollinstrReferenceAdd ( instr, reference );
+  C_LOG( &quot; ProCrvcollinstrReferenceAdd&quot; );
+  status = ProCrvcollectionInstructionAdd ( collection, instr );
+<a name="anchor-49"></a>  C_LOG( &quot; ProCrvcollectionInstructionAdd&quot; );
+  status = ProCrvcollinstrAlloc ( PRO_CURVCOLL_ADD_TANGENT_INSTR, &amp;instr ); 
+  C_LOG( &quot; ProCrvcollinstrAlloc&quot; );
+  status = ProCrvcollectionInstructionAdd ( collection, instr );
+  C_LOG( &quot; ProCrvcollectionInstructionAdd&quot; );
+<a name="anchor-50"></a>  status = ProElementCollectionSet( pro_e_std_curve_collection_appl, collection );
+  C_LOG( &quot; ProElementCollectionSet &quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_references, NULL, pro_e_std_curve_collection_appl );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-51"></a>  /*---------------------------------------------------------------*\
+    Following elements are &quot;not required&quot; for Chamfer , but are 
+    &quot;required&quot; for the Round Feature
+    - but a copy of the chamfer element tree extracted from a chamfer 
+      feature will contain these elements
+<a name="anchor-52"></a>    0- PRO_E_RNDCH_COMPOUND_SPINE
+    1- PRO_E_RNDCH_BALL_SPINE 
+    2- PRO_E_STD_CURVE_COLLECTION_APPL
+  \*---------------------------------------------------------------*/
+
+<a name="anchor-53"></a>  /*---------------------------------------------------------------*\
+    Following elements are &quot;not used&quot; for Chamfer as listed in ProRound.h 
+    0- PRO_E_RNDCH_COMPOUND_EXT_OPTIONS
+    1-   |-- PRO_E_RNDCH_AUTO_BLEND
+    2-   |-- PRO_E_RNDCH_TERM_SURFACE
+<a name="anchor-54"></a>  \*---------------------------------------------------------------*/
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_RADII 
+  \*---------------------------------------------------------------*/
+<a name="anchor-55"></a>  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_RADII *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_RADII, &amp;pro_e_rndch_radii );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_set, NULL, pro_e_rndch_radii  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-56"></a>
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_RADIUS 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_RADIUS *** &quot; );
+<a name="anchor-57"></a>  status = ProElementAlloc ( PRO_E_RNDCH_RADIUS, &amp;pro_e_rndch_radius );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_radii, NULL, pro_e_rndch_radius  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+<a name="anchor-58"></a>  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_LEG1 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_LEG1 *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_LEG1, &amp;pro_e_rndch_leg1 );
+<a name="anchor-59"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_radius, NULL, pro_e_rndch_leg1  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-60"></a>    Populating element PRO_E_RNDCH_LEG_TYPE 
+    ProRoundRadiusType - 
+    + PRO_ROUND_RADIUS_TYPE_VALUE, 
+    + PRO_ROUND_RADIUS_THROUGH_POINT
+  \*---------------------------------------------------------------*/
+<a name="anchor-61"></a>  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_LEG_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_LEG_TYPE, &amp;pro_e_rndch_leg_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_rndch_leg_type, PRO_ROUND_RADIUS_TYPE_VALUE ); 
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+<a name="anchor-62"></a>  status = ProElemtreeElementAdd ( pro_e_rndch_leg1, NULL, pro_e_rndch_leg_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_LEG_VALUE 
+<a name="anchor-63"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_LEG_VALUE *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_LEG_VALUE, &amp;pro_e_rndch_leg_value );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementDoubleSet (  pro_e_rndch_leg_value, 26.500000 );
+<a name="anchor-64"></a>  C_LOG( &quot; ProElementDoubleSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_leg1, NULL, pro_e_rndch_leg_value );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-65"></a>    Populating element PRO_E_RNDCH_LEG2 
+    - Optional 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_LEG2 *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_LEG2, &amp;pro_e_rndch_leg2 );
+<a name="anchor-66"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_radius, NULL, pro_e_rndch_leg2  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-67"></a>    Populating element PRO_E_RNDCH_LEG_TYPE 
+    - Optional 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_LEG_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_LEG_TYPE, &amp;pro_e_rndch_leg_type );
+<a name="anchor-68"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_rndch_leg_type, 0 );
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_rndch_leg2, NULL, pro_e_rndch_leg_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-69"></a>
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_LEG_VALUE 
+    - Optional
+  \*---------------------------------------------------------------*/
+<a name="anchor-70"></a>  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_LEG_VALUE *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_LEG_VALUE, &amp;pro_e_rndch_leg_value );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementDoubleSet (  pro_e_rndch_leg_value, 0.000000 );
+  C_LOG( &quot; ProElementDoubleSet&quot; );
+<a name="anchor-71"></a>  status = ProElemtreeElementAdd ( pro_e_rndch_leg2, NULL, pro_e_rndch_leg_value );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_STD_CURVE_COLLECTION_APPL 
+<a name="anchor-72"></a>    - Optional ( empty collection ) 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_CURVE_COLLECTION_APPL *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_CURVE_COLLECTION_APPL, &amp;pro_e_std_curve_collection_appl );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-73"></a>
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_ATTACH_TYPE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_ATTACH_TYPE *** &quot; );
+<a name="anchor-74"></a>  status = ProElementAlloc ( PRO_E_RNDCH_ATTACH_TYPE, &amp;pro_e_rndch_attach_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet ( pro_e_rndch_attach_type, PRO_ROUND_ATTACHED );
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_rndch_attach_type );
+<a name="anchor-75"></a>  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_RNDCH_TRANSITIONS 
+    - Optional for the current chamfer 
+<a name="anchor-76"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_RNDCH_TRANSITIONS *** &quot; );
+  status = ProElementAlloc ( PRO_E_RNDCH_TRANSITIONS, &amp;pro_e_rndch_transitions );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, pro_e_rndch_transitions  );
+<a name="anchor-77"></a>  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Creating feature in the current model.
+  \*---------------------------------------------------------------*/
+<a name="anchor-78"></a>  status = ProMdlToModelitem( model, &amp;model_item ); 
+  status = ProSelectionAlloc (p_comp_path, &amp;model_item,
+			   &amp;model_sel);
+  
+
+<a name="anchor-79"></a>  status = ProArrayAlloc(1,sizeof(ProFeatureCreateOptions),
+    1, (ProArray*)&amp;opts);
+
+  opts[0]= PRO_FEAT_CR_DEFINE_MISS_ELEMS;
+
+<a name="anchor-80"></a>  status = ProFeatureWithoptionsCreate (model_sel, pro_e_feature_tree,
+    opts, PRO_REGEN_NO_FLAGS, &amp;feature, &amp;errors);
+  C_LOG (&quot; ProFeatureCreate&quot;); 
+
+  status = ProArrayFree((ProArray*)&amp;opts);
+<a name="anchor-81"></a>  
+/*---------------------------------------------------------------*\
+    Free up the allocated memory.
+\*---------------------------------------------------------------*/ 
+  
+<a name="anchor-82"></a>  status = ProElementFree (&amp;pro_e_feature_tree ); 
+  C_LOG (&quot; ProElementFree&quot;); 
+  
+  return (status);
+}
+<a name="anchor-83"></a>
+#undef C_LOG
+#undef C_PRINT
+</pre>
+</body>
+</html>

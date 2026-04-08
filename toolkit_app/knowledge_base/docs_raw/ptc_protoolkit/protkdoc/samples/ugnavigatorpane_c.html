@@ -1,0 +1,280 @@
+<html>
+<head>
+<title>UgNavigatorPane.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+/*-------------------------- Pro/Toolkit includes ---------------------------*/
+#include &lt;ProToolkit.h>
+#include &lt;ProMdl.h>
+#include &lt;ProUtil.h>
+<a name="anchor-2"></a>#include &lt;ProMessage.h>
+#include &lt;ProNavigator.h>
+#include &lt;ProArray.h>
+
+
+<a name="anchor-3"></a>/*-------------------------- Application includes ---------------------------*/
+#include &lt;TestError.h>
+#include &lt;UtilFiles.h>
+#include &lt;UtilString.h>
+#include &lt;PTApplsUnicodeUtils.h>
+<a name="anchor-4"></a>
+#define MSGFIL L##&quot;msg_ugmenu.txt&quot;
+
+
+ProError UgAddNewPane();
+<a name="anchor-5"></a>ProError UgChangeNavPaneUrl();
+ProError UgChangeNavPaneIcon();
+ProError UgNavPaneInfoGet();
+
+/*================================================================*\
+<a name="anchor-6"></a>FUNCTION  : UgAddNewPane()
+PURPOSE   : Adds new Navigator Pane
+\*================================================================*/
+
+ProError status;
+<a name="anchor-7"></a>       
+  
+ProError UgAddNewPane()
+{
+  wchar_t w_pane_name[PRO_LINE_SIZE];
+<a name="anchor-8"></a>  ProCharName pane_name;
+  wchar_t url1[PRO_LINE_SIZE];
+  
+  status = ProMessageDisplay (MSGFIL, &quot;Please enter name for the new pane&quot;);
+  status = ProMessageStringRead(PRO_LINE_SIZE, w_pane_name);
+<a name="anchor-9"></a> 
+  if(status != PRO_TK_NO_ERROR)
+    return (status);
+    
+  ProWstringToString (pane_name, w_pane_name);
+<a name="anchor-10"></a>
+  ProMessageDisplay (MSGFIL, &quot;Please enter URL for the pane&quot;);
+  status = ProMessageStringRead(PRO_LINE_SIZE, url1);
+
+  if(status != PRO_TK_NO_ERROR)
+<a name="anchor-11"></a>    return (status);
+         
+  status = ProNavigatorpaneBrowserAdd(pane_name, NULL, url1);
+  ERROR_CHECK(&quot;ProNavigatorpaneBrowserAdd&quot;,&quot;ProNavigatorpaneBrowserAdd&quot;,status);
+  if(status == PRO_TK_NO_ERROR)
+<a name="anchor-12"></a>    ProMessageDisplay (MSGFIL, &quot;Added new pane&quot;);
+  else
+    ProMessageDisplay (MSGFIL, &quot;Error in new pane creation&quot;);   
+
+  return (status);
+<a name="anchor-13"></a>}
+
+/*================================================================*\
+FUNCTION  : UgAddNewDialogPane()
+PURPOSE   : Creates the Navigator Pane with Dialog per resource file
+<a name="anchor-14"></a>\*================================================================*/
+     
+  
+ProError UgAddNewDialogPane()
+{
+<a name="anchor-15"></a>  wchar_t w_pane_name[PRO_LINE_SIZE];
+  ProCharName pane_name;
+  ProCharName resource_name;
+    
+  status = ProMessageDisplay (MSGFIL, &quot;Please enter name for the new pane&quot;);
+<a name="anchor-16"></a>  status = ProMessageStringRead(PRO_LINE_SIZE, w_pane_name);
+ 
+  if(status != PRO_TK_NO_ERROR)
+    return (status);
+    
+<a name="anchor-17"></a>  ProWstringToString (pane_name, w_pane_name);
+
+  strcpy(resource_name,&quot;ug_navigatorpane.res&quot;);
+
+  status = ProNavigatorpanePHolderAdd (pane_name, resource_name, NULL);
+<a name="anchor-18"></a>  ERROR_CHECK(&quot;UgAddNewDialogPane&quot;,&quot;ProNavigatorpanePHolderAdd&quot;,status);
+ 
+  if(status == PRO_TK_NO_ERROR)
+    ProMessageDisplay (MSGFIL, &quot;Added new pane&quot;);
+  else
+<a name="anchor-19"></a>    ProMessageDisplay (MSGFIL, &quot;Error in new pane creation&quot;);  
+
+  return (status);
+}
+
+<a name="anchor-20"></a>/*================================================================*\
+FUNCTION  : UgChangeNavPaneUrl()
+PURPOSE   : Changes Navigator Panes URL
+\*================================================================*/
+
+<a name="anchor-21"></a>ProError UgChangeNavPaneUrl()
+{
+  wchar_t w_pane_name[PRO_LINE_SIZE];
+  ProCharName pane_name;
+  wchar_t url1[PRO_LINE_SIZE];
+<a name="anchor-22"></a>  
+  status = ProMessageDisplay (MSGFIL, &quot;Please enter the pane name for changing URL&quot;);
+  status = ProMessageStringRead(PRO_LINE_SIZE, w_pane_name);
+  
+  if(status != PRO_TK_NO_ERROR)
+<a name="anchor-23"></a>    return (status);
+    
+  ProWstringToString (pane_name, w_pane_name);
+  
+  status = ProMessageDisplay (MSGFIL, &quot;Please enter the new URL&quot;);
+<a name="anchor-24"></a>  status = ProMessageStringRead(PRO_LINE_SIZE, url1);
+
+  if(status != PRO_TK_NO_ERROR)
+    return (status);
+      
+<a name="anchor-25"></a>  status = ProNavigatorpaneBrowserURLSet(pane_name, url1);
+  ERROR_CHECK(&quot;ProNavigatorpaneBrowserAdd&quot;,&quot;ProNavigatorpaneBrowserURLSet&quot;,status);
+                 
+  if (status != PRO_TK_NO_ERROR)
+    ProMessageDisplay (MSGFIL, &quot;Pane with entered name does not exist&quot;);
+<a name="anchor-26"></a>    
+  else
+    ProMessageDisplay (MSGFIL, &quot;Pane URL Updated&quot;);      
+
+  return(status);
+<a name="anchor-27"></a>}
+
+/*================================================================*\
+FUNCTION  : UgChangeNavPaneIcon()
+PURPOSE   : Changes Navigator Panes Icon
+<a name="anchor-28"></a>\*================================================================*/
+
+ProError UgChangeNavPaneIcon()
+{
+  wchar_t w_pane_name[PRO_LINE_SIZE];
+<a name="anchor-29"></a>  ProCharName pane_name;
+  wchar_t w_icon_file[PRO_LINE_SIZE];
+  ProCharName icon_file_name;
+  ProLine buff;
+  ProPath *path_arr, sel_path, def_path;
+<a name="anchor-30"></a>  ProName *path_lab_arr;
+       
+  status = ProMessageDisplay (MSGFIL, &quot;Please enter the pane name for changing icon&quot;);
+  status = ProMessageStringRead(PRO_LINE_SIZE, w_pane_name);
+
+<a name="anchor-31"></a>  if(status != PRO_TK_NO_ERROR)
+    return (status);
+    
+  ProWstringToString (pane_name, w_pane_name);
+  ProMessageDisplay(MSGFIL, &quot;Choose new Icon file&quot;);
+<a name="anchor-32"></a>
+  /*-----------------------------------------------------------------*\
+	  Prompt the user to select the file.
+  \*-----------------------------------------------------------------*/
+  ProStringToWstring(buff, &quot;*.jpg,*.gif&quot;);
+<a name="anchor-33"></a>  ProStringToWstring(def_path, &quot;.&quot;);
+
+  ProArrayAlloc(0, sizeof(ProPath), 1, (ProArray*)&amp;path_arr);
+  ProArrayAlloc(0, sizeof(ProPath), 1, (ProArray*)&amp;path_lab_arr);
+  status = ProFileMdlnameOpen(NULL, buff, path_arr, path_lab_arr, def_path, NULL,sel_path);
+<a name="anchor-34"></a> 
+  if (status != PRO_TK_NO_ERROR)
+    ProMessageDisplay (MSGFIL, &quot;No file selected&quot;);
+    
+  else
+<a name="anchor-35"></a>  {
+    ProWstringToString (icon_file_name, sel_path);
+    status = ProNavigatorpaneBrowsericonSet(pane_name, icon_file_name);
+    ERROR_CHECK(&quot;UgChangeNavPaneIcon&quot;,&quot;ProNavigatorpaneBrowsericonSet&quot;,status);
+
+<a name="anchor-36"></a>    if (status != PRO_TK_NO_ERROR)
+      ProMessageDisplay (MSGFIL, &quot;Pane with entered name does not exist&quot;);
+
+    else
+      ProMessageDisplay (MSGFIL, &quot;Pane icon Updated&quot;);
+<a name="anchor-37"></a>  }
+                 
+
+      
+  return (status);
+<a name="anchor-38"></a>}
+
+/*================================================================*\
+FUNCTION  : UgNavPaneInfoGet()
+PURPOSE   : Gives Navigator Pane information
+<a name="anchor-39"></a>\*================================================================*/
+
+ProError UgNavPaneInfoGet()
+{
+  wchar_t w_pane_name[PRO_LINE_SIZE];
+<a name="anchor-40"></a>  ProCharName pane_name;
+  ProCharName icon_file_name;
+  wchar_t url1[PRO_LINE_SIZE];
+  char* comp_name;
+  char* layout_name;
+<a name="anchor-41"></a>  char* layout_name2;
+  int win_id;
+  char * device_name;
+  char *nominal_name = &quot;LocalName&quot;;
+  FILE *fp;
+<a name="anchor-42"></a>  char name[PRO_NAME_SIZE];
+  wchar_t wname[PRO_NAME_SIZE];
+   
+  fp = PTApplsUnicodeFopen(&quot;info.txt&quot;,&quot;w&quot;);
+  status = ProMessageDisplay (MSGFIL, &quot;Please enter the pane name&quot;);
+<a name="anchor-43"></a>  status = ProMessageStringRead(PRO_LINE_SIZE, w_pane_name);
+
+  if(status != PRO_TK_NO_ERROR)
+    return (status);
+    
+<a name="anchor-44"></a>  ProWstringToString (pane_name, w_pane_name);
+  
+  status = ProWindowCurrentGet(&amp;win_id);
+  ERROR_CHECK(&quot;UgNavPaneInfoGet&quot;,&quot;ProWindowCurrentGet&quot;,status);
+  if( status == PRO_TK_NO_ERROR)
+<a name="anchor-45"></a>  {
+    status = ProNavigatorpanePHolderDevicenameGet (win_id, &amp;device_name);
+    ERROR_CHECK(&quot;UgNavPaneInfoGet&quot;,&quot;ProNavigatorpanePHolderDevicenameGet&quot;,status);
+
+    if (status != PRO_TK_NO_ERROR)
+<a name="anchor-46"></a>      return (status);
+    else
+    {
+      ProTKFprintf(fp, &quot;Device name is: %s \n&quot;, device_name);
+      ProStringFree(device_name);
+<a name="anchor-47"></a>    }
+  }
+  else
+    return (status);
+         
+<a name="anchor-48"></a>  status = ProNavigatorpanePHolderLayoutGet (pane_name, &amp;layout_name);
+  ERROR_CHECK(&quot;UgNavPaneInfoGet&quot;,&quot;ProNavigatorpanePHolderLayoutGet&quot;,status);
+  if (status != PRO_TK_NO_ERROR)
+  {
+    ProMessageDisplay (MSGFIL, &quot;Pane with entered name does not exist&quot;);
+<a name="anchor-49"></a>    return (status);
+  }
+  else
+  {  
+    ProTKFprintf(fp, &quot;layout name is: %s \n&quot;, layout_name);
+<a name="anchor-50"></a>    ProStringFree(layout_name);
+  }
+
+  status = ProNavigatorpanePHolderComponentnameGet (pane_name, nominal_name,&amp;comp_name);
+  ERROR_CHECK(&quot;UgNavPaneInfoGet&quot;,&quot;ProNavigatorpanePHolderComponentnameGet&quot;,status);
+<a name="anchor-51"></a>  if (status != PRO_TK_NO_ERROR)
+  {
+    ProMessageDisplay (MSGFIL, &quot;Pane with entered name does not exist&quot;);
+    return (status);
+  }
+<a name="anchor-52"></a>  else
+  {
+    ProTKFprintf(fp, &quot;Component name is: %s \n&quot;, comp_name);
+    ProStringFree(comp_name);
+  }
+<a name="anchor-53"></a>
+  fclose(fp);
+  ProStringToWstring(wname, &quot;info.txt&quot;);
+  ProInfoWindowDisplay(wname, NULL, NULL);
+    
+<a name="anchor-54"></a>  return (status);
+}
+</pre>
+</body>
+</html>

@@ -1,0 +1,2904 @@
+{
+  "sourceLabel": "ptc_protoolkit",
+  "sourceRoot": "D:\\PTC\\Creo10M050\\Creo 10.0.5.0\\Common Files\\protoolkit",
+  "sourcePath": "D:\\PTC\\Creo10M050\\Creo 10.0.5.0\\Common Files\\protoolkit\\protkdoc\\samples\\Ug3DSection_c.html",
+  "relativePath": "protkdoc\\samples\\Ug3DSection_c.html",
+  "rawPath": "C:\\Users\\诸卓成\\Documents\\Playground\\toolkit_app\\knowledge_base\\docs_raw\\ptc_protoolkit\\protkdoc\\samples\\ug3dsection_c.html",
+  "parsedAt": "2026-03-19T02:02:39.440Z",
+  "kind": "doc",
+  "title": "Ug3DSection.c",
+  "hash": "c488d6bfaa694b28881144adfa32f34b61a4773f",
+  "size": 58615,
+  "mtimeMs": 1675867820000,
+  "chunkCount": 281,
+  "chunks": [
+    {
+      "chunkIndex": 0,
+      "title": "Ug3DSection.c",
+      "startLine": 1,
+      "endLine": 1,
+      "text": "Ug3DSection.c",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 1,
+      "title": "Ug3DSection.c",
+      "startLine": 2,
+      "endLine": 5,
+      "text": "/*\n\tCopyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.\n*/",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 2,
+      "title": "Ug3DSection.c",
+      "startLine": 6,
+      "endLine": 27,
+      "text": "#include <ProToolkit.h>\n#include <ProMdl.h>\n#include <ProElement.h>\n#include <ProFeature.h>\n#include <ProFeatType.h>\n #include <ProFeatForm.h>\n#include <ProModFeat.h>\n#include <ProExtrude.h>\n#include <ProSection.h>\n#include <ProSelection.h>\n #include <ProStdSection.h>\n#include <ProSecdim.h>\n#include <ProUtil.h>\n#include <TestError.h>\n#include <PTApplsUnicodeUtils.h>\n #include <math.h>\n#include <UtilMath.h>\n#include <UtilMatrix.h>\n#include <ProMessage.h>\n#include <ProSurface.h>\n #include <ProSolid.h>",
+      "apiTokens": [
+        "proelement",
+        "proextrude",
+        "profeatform",
+        "profeattype",
+        "profeature",
+        "promdl",
+        "promessage",
+        "promodfeat",
+        "prosecdim",
+        "prosection",
+        "proselection",
+        "prosolid",
+        "prostdsection",
+        "prosurface",
+        "protoolkit",
+        "proutil"
+      ]
+    },
+    {
+      "chunkIndex": 3,
+      "title": "Ug3DSection.c",
+      "startLine": 28,
+      "endLine": 31,
+      "text": "/*---------------------------External Functions------------------------------*/\nextern void ProUtil2DPointTrans();\nextern double *ProUtilLineLineX();",
+      "apiTokens": [
+        "proutil2dpointtrans",
+        "proutillinelinex"
+      ]
+    },
+    {
+      "chunkIndex": 4,
+      "title": "Ug3DSection.c",
+      "startLine": 32,
+      "endLine": 41,
+      "text": "/*--------------------------Globlal Definition ------------------------------*/\ntypedef struct mtrx_data{\n\tProVector x_axis[2];\n\tProVector y_axis[2];\n ProMatrix sec_trf;\n\tProMatrix sk_mtrx;\n\tProSelection sk_plane;\n\tdouble angle;\n}Matrix_data;",
+      "apiTokens": [
+        "promatrix",
+        "proselection",
+        "provector"
+      ]
+    },
+    {
+      "chunkIndex": 5,
+      "title": "Ug3DSection.c",
+      "startLine": 42,
+      "endLine": 43,
+      "text": "static wchar_t msgfile[PRO_NAME_SIZE];",
+      "apiTokens": [
+        "pro_name_size"
+      ]
+    },
+    {
+      "chunkIndex": 6,
+      "title": "Ug3DSection.c",
+      "startLine": 44,
+      "endLine": 46,
+      "text": "ProSelection *temp2 = NULL;\nProSelection *temp1 = NULL;",
+      "apiTokens": [
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 7,
+      "title": "Ug3DSection.c",
+      "startLine": 47,
+      "endLine": 59,
+      "text": "#ifndef PI\n# define PI 3.141592\n#endif\n/* --------------------------Function Prototypes ----------------------------*/\n ProError UserSelectSketchPlaneRefs(ProSelection **sketch_refs);\nProError UserSelectProjectionEntities(ProSelection **proj_refs);\nProError UserSelectOffsetDistances(double *offset_vals);\nProError UserCreateTrfMatrix(Matrix_data *m_data);\nProError UserSecerrorPrint ( ProWSecerror *section_errors );\n ProError UserSweepSectionAdd ( ProSection );\nProError UserSweepSpineAdd ( ProSection , ProSelection * );\nProError UserSectionCircleToEllipseReplace (ProSection sect_handle);",
+      "apiTokens": [
+        "proerror",
+        "prosection",
+        "proselection",
+        "prototypes",
+        "prowsecerror"
+      ]
+    },
+    {
+      "chunkIndex": 8,
+      "title": "Ug3DSection.c",
+      "startLine": 60,
+      "endLine": 71,
+      "text": "/* =============================================================== *\\\n Function: UsetUtilItemSelect\n Purpose: Selection utility for feature create examples\n\\* =============================================================== */\nProError UserUtilItemSelect (char* filter_string, char* message,\n int* id, ProType* type)\n {\n\tProError err;\n\tProSelection* sels;\n\tProModelitem item;\n\tint n_sels;",
+      "apiTokens": [
+        "proerror",
+        "promodelitem",
+        "proselection",
+        "protype"
+      ]
+    },
+    {
+      "chunkIndex": 9,
+      "title": "Ug3DSection.c",
+      "startLine": 72,
+      "endLine": 76,
+      "text": "err = PRO_TK_GENERAL_ERROR;\n do\n\t{\n ProMessageDisplay (msgfile, message);",
+      "apiTokens": [
+        "pro_tk_general_error",
+        "promessagedisplay"
+      ]
+    },
+    {
+      "chunkIndex": 10,
+      "title": "Ug3DSection.c",
+      "startLine": 77,
+      "endLine": 78,
+      "text": "err = ProSelect (filter_string, 1, NULL, NULL, NULL, NULL, &sels, &n_sels);",
+      "apiTokens": [
+        "proselect"
+      ]
+    },
+    {
+      "chunkIndex": 11,
+      "title": "Ug3DSection.c",
+      "startLine": 79,
+      "endLine": 82,
+      "text": "if (err == PRO_TK_USER_ABORT || err == PRO_TK_PICK_ABOVE)\n return err;\n } while (err != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "pro_tk_pick_above",
+        "pro_tk_user_abort"
+      ]
+    },
+    {
+      "chunkIndex": 12,
+      "title": "Ug3DSection.c",
+      "startLine": 83,
+      "endLine": 84,
+      "text": "err = ProSelectionModelitemGet (sels[0], &item);",
+      "apiTokens": [
+        "proselectionmodelitemget"
+      ]
+    },
+    {
+      "chunkIndex": 13,
+      "title": "Ug3DSection.c",
+      "startLine": 85,
+      "endLine": 87,
+      "text": "*id = item.id;\n *type = item.type;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 14,
+      "title": "Ug3DSection.c",
+      "startLine": 88,
+      "endLine": 90,
+      "text": "return PRO_TK_NO_ERROR;\n}",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 15,
+      "title": "Ug3DSection.c",
+      "startLine": 91,
+      "endLine": 97,
+      "text": "/* =============================================================== *\\\n Function: UserSectionBuild(ProSection section, ProSelection *sketch_refs)\n Purpose: Creates 3D section\n\\* =============================================================== */\nProError UserSectionBuild(ProSection section, ProSelection *sketch_refs)\n {",
+      "apiTokens": [
+        "proerror",
+        "prosection",
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 16,
+      "title": "Ug3DSection.c",
+      "startLine": 98,
+      "endLine": 114,
+      "text": "ProSelection *proj_ents;\n int status, i, num_errors, err_counter, proj_ids[2];\n int ctr_line_id, rt_line_id, lt_line_id, top_line_id, btm_line_id;\n int upper_arc_id, lower_arc_id, ent_id[1], c_ent_id[2], proj_ent_id[2];\n int ll_dim_id, tl_dim_id, ua_dim_id, la_dim_id, cl_dim_id, proj_dim_id[2];\n ProWSecerror sec_errors;\n Pro2dLinedef line;\n Pro2dClinedef c_line;\n Pro2dLinedef *left_linedef, *btm_linedef;\n ProSectionPointType pt_type[1], proj_pt_type[2];\n Pro2dArcdef arc;\n Pro2dPnt place_pnt;\n ProMsg wmsg;\n char msg[PRO_PATH_SIZE];\n double offsets[2];\n Matrix_data matrix_data;",
+      "apiTokens": [
+        "pro2darcdef",
+        "pro2dclinedef",
+        "pro2dlinedef",
+        "pro2dpnt",
+        "pro_path_size",
+        "promsg",
+        "prosectionpointtype",
+        "proselection",
+        "prowsecerror"
+      ]
+    },
+    {
+      "chunkIndex": 17,
+      "title": "Ug3DSection.c",
+      "startLine": 115,
+      "endLine": 116,
+      "text": "ProStringToWstring(msgfile, \"msg_ug3dsketch.txt\");",
+      "apiTokens": [
+        "prostringtowstring"
+      ]
+    },
+    {
+      "chunkIndex": 18,
+      "title": "Ug3DSection.c",
+      "startLine": 117,
+      "endLine": 120,
+      "text": "/* =============================================================== *\\\n Obtain projection entity handles as ProSelection structures\n\\* =============================================================== */",
+      "apiTokens": [
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 19,
+      "title": "Ug3DSection.c",
+      "startLine": 121,
+      "endLine": 124,
+      "text": "status = UserSelectProjectionEntities(&proj_ents);\n ERROR_CHECK(\"UserSelectrojectionEntities\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 20,
+      "title": "Ug3DSection.c",
+      "startLine": 125,
+      "endLine": 128,
+      "text": "/* =============================================================== *\\\n Project reference edges onto section\n\\* =============================================================== */",
+      "apiTokens": [
+        "project"
+      ]
+    },
+    {
+      "chunkIndex": 21,
+      "title": "Ug3DSection.c",
+      "startLine": 129,
+      "endLine": 135,
+      "text": "for (i = 0; i < 2; i++)\n {\n status = ProSectionEntityFromProjection(section, proj_ents[i], &proj_ids[i]);\n ERROR_CHECK(\"ProSectionEntityFromProjection\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;\n }",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosectionentityfromprojection"
+      ]
+    },
+    {
+      "chunkIndex": 22,
+      "title": "Ug3DSection.c",
+      "startLine": 136,
+      "endLine": 140,
+      "text": "/* =============================================================== *\\\n Create section csys from edges, and obtion transformation\n\tmatrix between sketch plane csys and section csys\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 23,
+      "title": "Ug3DSection.c",
+      "startLine": 141,
+      "endLine": 144,
+      "text": "status = ProSectionEntityGet(section, proj_ids[0], (Pro2dEntdef **)&btm_linedef);\n ERROR_CHECK(\"ProSectionEntityGet\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 24,
+      "title": "Ug3DSection.c",
+      "startLine": 145,
+      "endLine": 151,
+      "text": "for (i = 0; i < 2; i++)\n {\n matrix_data.x_axis[0][i] = btm_linedef->end1[i];\n matrix_data.x_axis[1][i] = btm_linedef->end2[i];\n matrix_data.x_axis[i][2] = 0.0;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 25,
+      "title": "Ug3DSection.c",
+      "startLine": 152,
+      "endLine": 156,
+      "text": "status = ProSectionEntityGet(section, proj_ids[1], (Pro2dEntdef **)&left_linedef);\n ERROR_CHECK(\"ProSectionEntityGet\", \"UserSectionBuild\", status);\n if ( status != PRO_TK_NO_ERROR )\n return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 26,
+      "title": "Ug3DSection.c",
+      "startLine": 157,
+      "endLine": 163,
+      "text": "for (i = 0; i < 2; i++)\n {\n matrix_data.y_axis[0][i] = left_linedef->end1[i];\n matrix_data.y_axis[1][i] = left_linedef->end2[i];\n matrix_data.y_axis[i][2] = 0.0;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 27,
+      "title": "Ug3DSection.c",
+      "startLine": 164,
+      "endLine": 167,
+      "text": "status = ProSectionLocationGet(section, matrix_data.sk_mtrx);\n ERROR_CHECK(\"ProSectionLocationGet\", \"UserCreateTrfMatrix\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosectionlocationget"
+      ]
+    },
+    {
+      "chunkIndex": 28,
+      "title": "Ug3DSection.c",
+      "startLine": 168,
+      "endLine": 171,
+      "text": "status = ProSelectionCopy(sketch_refs[0], &(matrix_data.sk_plane));\n ERROR_CHECK(\"ProSelectionCopy\", \"UserSectionBuild\", status) ;\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectioncopy"
+      ]
+    },
+    {
+      "chunkIndex": 29,
+      "title": "Ug3DSection.c",
+      "startLine": 172,
+      "endLine": 175,
+      "text": "status = UserCreateTrfMatrix(&matrix_data);\n ERROR_CHECK(\"UseCreateTrfMatrix\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 30,
+      "title": "Ug3DSection.c",
+      "startLine": 176,
+      "endLine": 179,
+      "text": "/* =============================================================== *\\\n Obtain offset values from projection entities\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 31,
+      "title": "Ug3DSection.c",
+      "startLine": 180,
+      "endLine": 183,
+      "text": "status = UserSelectOffsetDistances(offsets);\n ERROR_CHECK(\"UserSelectOffsetDistances\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 32,
+      "title": "Ug3DSection.c",
+      "startLine": 184,
+      "endLine": 192,
+      "text": "/* =============================================================== *\\\n Add geometry center line ...\n\\* =============================================================== */\n c_line.type = PRO_2D_CENTER_LINE;\n c_line.end1[0] = 0.0;\n c_line.end1[1] = 0.0;\n c_line.end2[0] = 0.0;\n c_line.end2[1] = 1.0;",
+      "apiTokens": [
+        "pro_2d_center_line"
+      ]
+    },
+    {
+      "chunkIndex": 33,
+      "title": "Ug3DSection.c",
+      "startLine": 193,
+      "endLine": 195,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, c_line.end1, c_line.end1);\n ProUtil2DPointTrans(matrix_data.sec_trf, c_line.end2, c_line.end2);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 34,
+      "title": "Ug3DSection.c",
+      "startLine": 196,
+      "endLine": 202,
+      "text": "status = ProSectionEntityAdd(section, (Pro2dEntdef*)&c_line, &ctr_line_id);\n ERROR_CHECK(\"UserSectionEntityAdd - 1\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;\n status = ProSectionEntityConstructionSet(section, ctr_line_id, PRO_B_FALSE);\n ERROR_CHECK(\"ProSectionEntityConstructionSet\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_b_false",
+        "pro_tk_no_error",
+        "prosectionentityadd",
+        "prosectionentityconstructionset"
+      ]
+    },
+    {
+      "chunkIndex": 35,
+      "title": "Ug3DSection.c",
+      "startLine": 203,
+      "endLine": 211,
+      "text": "/* =============================================================== *\\\n Add left vertical line ...\n\\* =============================================================== */\n line.type = PRO_2D_LINE;\n line.end1[0] = offsets[1];\n line.end1[1] = offsets[0];\n line.end2[0] = offsets[1];\n line.end2[1] = offsets[0] + 50.0;",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 36,
+      "title": "Ug3DSection.c",
+      "startLine": 212,
+      "endLine": 214,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, line.end1, line.end1);\n ProUtil2DPointTrans(matrix_data.sec_trf, line.end2, line.end2);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 37,
+      "title": "Ug3DSection.c",
+      "startLine": 215,
+      "endLine": 218,
+      "text": "status = ProSectionEntityAdd(section, (Pro2dEntdef*)&line, &lt_line_id);\n ERROR_CHECK(\"UserSectionEntityAdd - 1\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 38,
+      "title": "Ug3DSection.c",
+      "startLine": 219,
+      "endLine": 227,
+      "text": "/* =============================================================== *\\\n Add top line ...\n\\* =============================================================== */\n line.type = PRO_2D_LINE;\n line.end1[0] = offsets[1];\n line.end1[1] = offsets[0] + 50.0;\n line.end2[0] = offsets[1] + 25.0;\n line.end2[1] = offsets[0] + 50.0;",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 39,
+      "title": "Ug3DSection.c",
+      "startLine": 228,
+      "endLine": 230,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, line.end1, line.end1);\n ProUtil2DPointTrans(matrix_data.sec_trf, line.end2, line.end2);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 40,
+      "title": "Ug3DSection.c",
+      "startLine": 231,
+      "endLine": 234,
+      "text": "status = ProSectionEntityAdd(section, (Pro2dEntdef*)&line, &top_line_id);\n ERROR_CHECK(\"UserSectionEntityAdd - 2\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 41,
+      "title": "Ug3DSection.c",
+      "startLine": 235,
+      "endLine": 244,
+      "text": "/* =============================================================== *\\\n Add upper arc ...\n\\* =============================================================== */\n arc.type = PRO_2D_ARC;\n arc.center[0] = offsets[1] + 40.0;\n arc.center[1] = offsets[0] + 50.0;\n arc.start_angle = PI + matrix_data.angle;\n arc.end_angle = 1.5*PI + matrix_data.angle;\n arc.radius = 15.0;",
+      "apiTokens": [
+        "pro_2d_arc"
+      ]
+    },
+    {
+      "chunkIndex": 42,
+      "title": "Ug3DSection.c",
+      "startLine": 245,
+      "endLine": 246,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, arc.center, arc.center);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 43,
+      "title": "Ug3DSection.c",
+      "startLine": 247,
+      "endLine": 250,
+      "text": "status = ProSectionEntityAdd(section, (Pro2dEntdef*)&arc, &upper_arc_id);\n ERROR_CHECK(\"UserSectionEntityAdd - 3\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 44,
+      "title": "Ug3DSection.c",
+      "startLine": 251,
+      "endLine": 259,
+      "text": "/* =============================================================== *\\\n Add right vertical line ...\n\\* =============================================================== */\n line.type = PRO_2D_LINE;\n line.end1[0] = offsets[1] + 40.0;\n line.end1[1] = offsets[0] + 35.0;\n line.end2[0] = offsets[1] + 40.0;\n line.end2[1] = offsets[0] + 10.0;",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 45,
+      "title": "Ug3DSection.c",
+      "startLine": 260,
+      "endLine": 262,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, line.end1, line.end1);\n ProUtil2DPointTrans(matrix_data.sec_trf, line.end2, line.end2);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 46,
+      "title": "Ug3DSection.c",
+      "startLine": 263,
+      "endLine": 266,
+      "text": "status = ProSectionEntityAdd(section, (Pro2dEntdef*)&line, &rt_line_id);\n ERROR_CHECK(\"UserSectionEntityAdd - 4\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 47,
+      "title": "Ug3DSection.c",
+      "startLine": 267,
+      "endLine": 276,
+      "text": "/* =============================================================== *\\\n Add lower arc ...\n \\* =============================================================== */\n arc.type = PRO_2D_ARC;\n arc.center[0] = offsets[1] + 40.0;\n arc.center[1] = offsets[0];\n arc.start_angle = 0.5*PI + matrix_data.angle;\n arc.end_angle = PI + matrix_data.angle;\n arc.radius = 10.0;",
+      "apiTokens": [
+        "pro_2d_arc"
+      ]
+    },
+    {
+      "chunkIndex": 48,
+      "title": "Ug3DSection.c",
+      "startLine": 277,
+      "endLine": 278,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, arc.center, arc.center);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 49,
+      "title": "Ug3DSection.c",
+      "startLine": 279,
+      "endLine": 282,
+      "text": "status = ProSectionEntityAdd(section, (Pro2dEntdef*)&arc, &lower_arc_id);\n ERROR_CHECK(\"UserSectionEntityAdd - 5\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 50,
+      "title": "Ug3DSection.c",
+      "startLine": 283,
+      "endLine": 291,
+      "text": "/* =============================================================== *\\\n Add bottom line ...\n\\* =============================================================== */\n line.type = PRO_2D_LINE;\n line.end1[0] = offsets[1] + 30.0;\n line.end1[1] = offsets[0];\n line.end2[0] = offsets[1];\n line.end2[1] = offsets[0];",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 51,
+      "title": "Ug3DSection.c",
+      "startLine": 292,
+      "endLine": 294,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, line.end1, line.end1);\n ProUtil2DPointTrans(matrix_data.sec_trf, line.end2, line.end2);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 52,
+      "title": "Ug3DSection.c",
+      "startLine": 295,
+      "endLine": 298,
+      "text": "status = ProSectionEntityAdd(section, (Pro2dEntdef*)&line, &btm_line_id);\n ERROR_CHECK(\"UserSectionEntityAdd - 6\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 53,
+      "title": "Ug3DSection.c",
+      "startLine": 299,
+      "endLine": 302,
+      "text": "/* =============================================================== *\\\n Add dimension for left line\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 54,
+      "title": "Ug3DSection.c",
+      "startLine": 303,
+      "endLine": 307,
+      "text": "ent_id[0] = lt_line_id;\n pt_type[0] = PRO_ENT_WHOLE;\n place_pnt[0] = offsets[1] - 2.0;\n place_pnt[1] = offsets[0] + 25.0;",
+      "apiTokens": [
+        "pro_ent_whole"
+      ]
+    },
+    {
+      "chunkIndex": 55,
+      "title": "Ug3DSection.c",
+      "startLine": 308,
+      "endLine": 309,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, place_pnt, place_pnt);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 56,
+      "title": "Ug3DSection.c",
+      "startLine": 310,
+      "endLine": 313,
+      "text": "status = ProSecdimCreate(section, ent_id, pt_type, 1, PRO_TK_DIM_LINE, place_pnt, &ll_dim_id);\n ERROR_CHECK(\"ProSecdimCreate - 1\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_dim_line",
+        "pro_tk_no_error",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 57,
+      "title": "Ug3DSection.c",
+      "startLine": 314,
+      "endLine": 317,
+      "text": "/* =============================================================== *\\\n Add dimension for top line\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 58,
+      "title": "Ug3DSection.c",
+      "startLine": 318,
+      "endLine": 322,
+      "text": "ent_id[0] = top_line_id;\n pt_type[0] = PRO_ENT_WHOLE;\n place_pnt[0] = offsets[1] + 13.0;\n place_pnt[1] = offsets[0] + 52.0;",
+      "apiTokens": [
+        "pro_ent_whole"
+      ]
+    },
+    {
+      "chunkIndex": 59,
+      "title": "Ug3DSection.c",
+      "startLine": 323,
+      "endLine": 324,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, place_pnt, place_pnt);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 60,
+      "title": "Ug3DSection.c",
+      "startLine": 325,
+      "endLine": 328,
+      "text": "status = ProSecdimCreate(section, ent_id, pt_type, 1, PRO_TK_DIM_LINE, place_pnt, &tl_dim_id);\n ERROR_CHECK(\"ProSecdimCreate - 2\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_dim_line",
+        "pro_tk_no_error",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 61,
+      "title": "Ug3DSection.c",
+      "startLine": 329,
+      "endLine": 332,
+      "text": "/* =============================================================== *\\\n Add dimension for upper arc\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 62,
+      "title": "Ug3DSection.c",
+      "startLine": 333,
+      "endLine": 337,
+      "text": "ent_id[0] = upper_arc_id;\n pt_type[0] = PRO_ENT_WHOLE;\n place_pnt[0] = offsets[1] + 42.0;\n place_pnt[1] = offsets[0] + 42.0;",
+      "apiTokens": [
+        "pro_ent_whole"
+      ]
+    },
+    {
+      "chunkIndex": 63,
+      "title": "Ug3DSection.c",
+      "startLine": 338,
+      "endLine": 339,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, place_pnt, place_pnt);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 64,
+      "title": "Ug3DSection.c",
+      "startLine": 340,
+      "endLine": 343,
+      "text": "status = ProSecdimCreate(section, ent_id, pt_type, 1, PRO_TK_DIM_RAD, place_pnt, &ua_dim_id);\n ERROR_CHECK(\"ProSecdimCreate - 3\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_dim_rad",
+        "pro_tk_no_error",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 65,
+      "title": "Ug3DSection.c",
+      "startLine": 344,
+      "endLine": 347,
+      "text": "/* =============================================================== *\\\n Add dimension for lower arc\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 66,
+      "title": "Ug3DSection.c",
+      "startLine": 348,
+      "endLine": 352,
+      "text": "ent_id[0] = lower_arc_id;\n pt_type[0] = PRO_ENT_WHOLE;\n place_pnt[0] = offsets[1] +42.0;\n place_pnt[1] = offsets[0] + 5.0;",
+      "apiTokens": [
+        "pro_ent_whole"
+      ]
+    },
+    {
+      "chunkIndex": 67,
+      "title": "Ug3DSection.c",
+      "startLine": 353,
+      "endLine": 354,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, place_pnt, place_pnt);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 68,
+      "title": "Ug3DSection.c",
+      "startLine": 355,
+      "endLine": 358,
+      "text": "status = ProSecdimCreate(section, ent_id, pt_type, 1, PRO_TK_DIM_RAD, place_pnt, &la_dim_id);\n ERROR_CHECK(\"ProSecdimCreate - 4\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_dim_rad",
+        "pro_tk_no_error",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 69,
+      "title": "Ug3DSection.c",
+      "startLine": 359,
+      "endLine": 362,
+      "text": "/* =============================================================== *\\\n Add section dimension between center line and left line\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 70,
+      "title": "Ug3DSection.c",
+      "startLine": 363,
+      "endLine": 369,
+      "text": "c_ent_id[0] = ctr_line_id;\n c_ent_id[1] = lt_line_id;\n proj_pt_type[0] = PRO_ENT_WHOLE;\n proj_pt_type[1] = PRO_ENT_WHOLE;\n place_pnt[0] = offsets[1] - 2.0;\n place_pnt[1] = offsets[0] + 15.0;",
+      "apiTokens": [
+        "pro_ent_whole"
+      ]
+    },
+    {
+      "chunkIndex": 71,
+      "title": "Ug3DSection.c",
+      "startLine": 370,
+      "endLine": 371,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, place_pnt, place_pnt);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 72,
+      "title": "Ug3DSection.c",
+      "startLine": 372,
+      "endLine": 375,
+      "text": "status = ProSecdimCreate(section, c_ent_id, proj_pt_type, 2, PRO_TK_DIM_LINE_LINE, place_pnt, &cl_dim_id);\n ERROR_CHECK(\"ProSecdimCreate - 5\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_dim_line_line",
+        "pro_tk_no_error",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 73,
+      "title": "Ug3DSection.c",
+      "startLine": 376,
+      "endLine": 379,
+      "text": "status = ProSecdimValueSet(section, cl_dim_id, offsets[1]);\n ERROR_CHECK(\"ProSecdimValueSet\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosecdimvalueset"
+      ]
+    },
+    {
+      "chunkIndex": 74,
+      "title": "Ug3DSection.c",
+      "startLine": 380,
+      "endLine": 384,
+      "text": "/* =============================================================== *\\\n Add section dimension between center line and left projection\n\tentity\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 75,
+      "title": "Ug3DSection.c",
+      "startLine": 385,
+      "endLine": 391,
+      "text": "proj_ent_id[0] = ctr_line_id;\n proj_ent_id[1] = proj_ids[1];\n proj_pt_type[0] = PRO_ENT_WHOLE;\n proj_pt_type[1] = PRO_ENT_WHOLE;\n place_pnt[0] = -2.0;\n place_pnt[1] = 15.0;",
+      "apiTokens": [
+        "pro_ent_whole"
+      ]
+    },
+    {
+      "chunkIndex": 76,
+      "title": "Ug3DSection.c",
+      "startLine": 392,
+      "endLine": 393,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, place_pnt, place_pnt);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 77,
+      "title": "Ug3DSection.c",
+      "startLine": 394,
+      "endLine": 397,
+      "text": "status = ProSecdimCreate(section, proj_ent_id, proj_pt_type, 2, PRO_TK_DIM_LINE_LINE, place_pnt, &proj_dim_id[0]);\n ERROR_CHECK(\"ProSecdimCreate - 5\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_dim_line_line",
+        "pro_tk_no_error",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 78,
+      "title": "Ug3DSection.c",
+      "startLine": 398,
+      "endLine": 401,
+      "text": "status = ProSecdimValueSet(section, proj_dim_id[0], 0.0);\n ERROR_CHECK(\"ProSecdimValueSet\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosecdimvalueset"
+      ]
+    },
+    {
+      "chunkIndex": 79,
+      "title": "Ug3DSection.c",
+      "startLine": 402,
+      "endLine": 405,
+      "text": "/* =============================================================== *\\\n Add section dimension between bottom proj ent and bottom line\n \\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 80,
+      "title": "Ug3DSection.c",
+      "startLine": 406,
+      "endLine": 412,
+      "text": "proj_ent_id[0] = btm_line_id;\n proj_ent_id[1] = proj_ids[0];\n proj_pt_type[0] = PRO_ENT_WHOLE;\n proj_pt_type[1] = PRO_ENT_WHOLE;\n place_pnt[0] = offsets[1] + 20.0;\n place_pnt[1] = offsets[0] - 3.0;",
+      "apiTokens": [
+        "pro_ent_whole"
+      ]
+    },
+    {
+      "chunkIndex": 81,
+      "title": "Ug3DSection.c",
+      "startLine": 413,
+      "endLine": 414,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, place_pnt, place_pnt);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 82,
+      "title": "Ug3DSection.c",
+      "startLine": 415,
+      "endLine": 418,
+      "text": "status = ProSecdimCreate(section, proj_ent_id, proj_pt_type, 2, PRO_TK_DIM_LINE_LINE, place_pnt, &proj_dim_id[1]);\n ERROR_CHECK(\"ProSecdimCreate - 6\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_dim_line_line",
+        "pro_tk_no_error",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 83,
+      "title": "Ug3DSection.c",
+      "startLine": 419,
+      "endLine": 422,
+      "text": "status = ProSecdimValueSet(section, proj_dim_id[1], offsets[0]);\n ERROR_CHECK(\"ProSecdimValueSet\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosecdimvalueset"
+      ]
+    },
+    {
+      "chunkIndex": 84,
+      "title": "Ug3DSection.c",
+      "startLine": 423,
+      "endLine": 426,
+      "text": "/* =============================================================== *\\\n Solve and regenerate the section\n \\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 85,
+      "title": "Ug3DSection.c",
+      "startLine": 427,
+      "endLine": 430,
+      "text": "status = ProSecerrorAlloc(&sec_errors);\n ERROR_CHECK(\"ProSecerrorAlloc\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosecerroralloc"
+      ]
+    },
+    {
+      "chunkIndex": 86,
+      "title": "Ug3DSection.c",
+      "startLine": 431,
+      "endLine": 437,
+      "text": "status = ProSectionSolve(section, &sec_errors);\n if (status != 0)\n {\n UserSecerrorPrint ( &sec_errors );\n return status;\n }",
+      "apiTokens": [
+        "prosectionsolve"
+      ]
+    },
+    {
+      "chunkIndex": 87,
+      "title": "Ug3DSection.c",
+      "startLine": 438,
+      "endLine": 444,
+      "text": "status = ProSectionRegenerate(section, &sec_errors);\n if (status != 0)\n {\n UserSecerrorPrint ( &sec_errors );\n return status;\n }",
+      "apiTokens": [
+        "prosectionregenerate"
+      ]
+    },
+    {
+      "chunkIndex": 88,
+      "title": "Ug3DSection.c",
+      "startLine": 445,
+      "endLine": 447,
+      "text": "status = ProSelectionFree(&(matrix_data.sk_plane));\n ERROR_CHECK(\"ProSelectionFree\", \"UserSectionBuild\", status);",
+      "apiTokens": [
+        "proselectionfree"
+      ]
+    },
+    {
+      "chunkIndex": 89,
+      "title": "Ug3DSection.c",
+      "startLine": 448,
+      "endLine": 450,
+      "text": "free(temp1);\n free(temp2);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 90,
+      "title": "Ug3DSection.c",
+      "startLine": 451,
+      "endLine": 453,
+      "text": "temp1 = NULL;\n temp2 = NULL;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 91,
+      "title": "Ug3DSection.c",
+      "startLine": 454,
+      "endLine": 456,
+      "text": "return(status);\n}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 92,
+      "title": "Ug3DSection.c",
+      "startLine": 457,
+      "endLine": 461,
+      "text": "/* =============================================================== *\\\n Function: UserSelectSketchPlaneRefs\n Purpose: Select references for sketch plane and orientation plane\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 93,
+      "title": "Ug3DSection.c",
+      "startLine": 462,
+      "endLine": 467,
+      "text": "ProError UserSelectSketchPlaneRefs(ProSelection **sketch_refs)\n {\n ProSelection *sel;\n int num_sel;\n ProError status;",
+      "apiTokens": [
+        "proerror",
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 94,
+      "title": "Ug3DSection.c",
+      "startLine": 468,
+      "endLine": 470,
+      "text": "if (temp1 == NULL)\n temp1 = (ProSelection *)calloc(2, sizeof(ProSelection));",
+      "apiTokens": [
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 95,
+      "title": "Ug3DSection.c",
+      "startLine": 471,
+      "endLine": 472,
+      "text": "ProStringToWstring(msgfile, \"msg_ug3dsketch.txt\");",
+      "apiTokens": [
+        "prostringtowstring"
+      ]
+    },
+    {
+      "chunkIndex": 96,
+      "title": "Ug3DSection.c",
+      "startLine": 473,
+      "endLine": 479,
+      "text": "status = ProMessageDisplay(msgfile, \"USER Select sketch plane\");\n ERROR_CHECK(\"ProMessageDisplay\", \"UserSectionBuild\", status);\n status = ProSelect(\"surface\", 1, NULL, NULL, NULL, NULL, &sel, &num_sel);\n ERROR_CHECK(\"ProSelect\", \"UserSectionBuild\", status);\n status = ProSelectionCopy(sel[0],&temp1[0]);\n ERROR_CHECK(\"ProSelectionCopy\", \"UserSectionBuild\", status);",
+      "apiTokens": [
+        "promessagedisplay",
+        "proselect",
+        "proselectioncopy"
+      ]
+    },
+    {
+      "chunkIndex": 97,
+      "title": "Ug3DSection.c",
+      "startLine": 480,
+      "endLine": 486,
+      "text": "status = ProMessageDisplay(msgfile, \"USER Select top plane for orientation\");\n ERROR_CHECK(\"ProMessageDisplay\", \"UserSectionBuild\", status);\n status = ProSelect(\"surface\", 1, NULL, NULL, NULL, NULL, &sel, &num_sel);\n ERROR_CHECK(\"ProSelect\", \"UserSectionBuild\", status);\n status = ProSelectionCopy(sel[0], &temp1[1]);\n ERROR_CHECK(\"ProSelectionCopy\", \"UserSectionBuild\", status);",
+      "apiTokens": [
+        "promessagedisplay",
+        "proselect",
+        "proselectioncopy"
+      ]
+    },
+    {
+      "chunkIndex": 98,
+      "title": "Ug3DSection.c",
+      "startLine": 487,
+      "endLine": 488,
+      "text": "*sketch_refs = temp1;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 99,
+      "title": "Ug3DSection.c",
+      "startLine": 489,
+      "endLine": 491,
+      "text": "return(status);\n}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 100,
+      "title": "Ug3DSection.c",
+      "startLine": 492,
+      "endLine": 496,
+      "text": "/* =============================================================== *\\\n Function: UserSelectProjectionEntities\n Purpose: Select projection entity references from existing geometry\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 101,
+      "title": "Ug3DSection.c",
+      "startLine": 497,
+      "endLine": 499,
+      "text": "ProError UserSelectProjectionEntities(ProSelection **proj_refs)\n{",
+      "apiTokens": [
+        "proerror",
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 102,
+      "title": "Ug3DSection.c",
+      "startLine": 500,
+      "endLine": 503,
+      "text": "ProSelection *sel;\n int num_sel;\n ProError status;",
+      "apiTokens": [
+        "proerror",
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 103,
+      "title": "Ug3DSection.c",
+      "startLine": 504,
+      "endLine": 510,
+      "text": "if (temp2== NULL)\n temp2= (ProSelection *)calloc(2, sizeof(ProSelection));\n /* =============================================================== *\\\n Prompt user to select reference geometry\n \\* =============================================================== */\n ProStringToWstring(msgfile, \"msg_ug3dsketch.txt\");",
+      "apiTokens": [
+        "prompt",
+        "proselection",
+        "prostringtowstring"
+      ]
+    },
+    {
+      "chunkIndex": 104,
+      "title": "Ug3DSection.c",
+      "startLine": 511,
+      "endLine": 520,
+      "text": "status = ProMessageDisplay(msgfile,\n \"USER Select first projection reference (bottom edge of sketch plane)\");\n ERROR_CHECK(\"ProMessageDisplay\", \"UserSectionBuild\", status);\n status = ProSelect(\"edge\", 1, NULL, NULL, NULL, NULL, &sel, &num_sel);\n ERROR_CHECK(\"ProSelect\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR || num_sel < 1)\n return(status);\n status = ProSelectionCopy(sel[0], &temp2[0]);\n ERROR_CHECK(\"ProSelectionCopy\", \"UserSectionBuild\", status);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "promessagedisplay",
+        "proselect",
+        "proselectioncopy"
+      ]
+    },
+    {
+      "chunkIndex": 105,
+      "title": "Ug3DSection.c",
+      "startLine": 521,
+      "endLine": 530,
+      "text": "status = ProMessageDisplay(msgfile,\n \"USER Select second projection reference (left edge of sketch plane)\");\n ERROR_CHECK(\"ProMessageDisplay\", \"UserSectionBuild\", status);\n status = ProSelect(\"edge\", 1, NULL, NULL, NULL, NULL, &sel, &num_sel);\n ERROR_CHECK(\"ProSelect\", \"UserSectionBuild\", status);\n if (status != PRO_TK_NO_ERROR || num_sel < 1)\n return(status);\n status = ProSelectionCopy(sel[0], &temp2[1]);\n ERROR_CHECK(\"ProSelectionCopy\", \"UserSectionBuild\", status);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "promessagedisplay",
+        "proselect",
+        "proselectioncopy"
+      ]
+    },
+    {
+      "chunkIndex": 106,
+      "title": "Ug3DSection.c",
+      "startLine": 531,
+      "endLine": 532,
+      "text": "*proj_refs = temp2;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 107,
+      "title": "Ug3DSection.c",
+      "startLine": 533,
+      "endLine": 534,
+      "text": "return(status);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 108,
+      "title": "Ug3DSection.c",
+      "startLine": 535,
+      "endLine": 536,
+      "text": "}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 109,
+      "title": "Ug3DSection.c",
+      "startLine": 537,
+      "endLine": 539,
+      "text": "ProError UserSelectOffsetDistances(double *offset_vals)\n{",
+      "apiTokens": [
+        "proerror"
+      ]
+    },
+    {
+      "chunkIndex": 110,
+      "title": "Ug3DSection.c",
+      "startLine": 540,
+      "endLine": 541,
+      "text": "ProError status;",
+      "apiTokens": [
+        "proerror"
+      ]
+    },
+    {
+      "chunkIndex": 111,
+      "title": "Ug3DSection.c",
+      "startLine": 542,
+      "endLine": 543,
+      "text": "ProStringToWstring(msgfile, \"msg_ug3dsketch.txt\");",
+      "apiTokens": [
+        "prostringtowstring"
+      ]
+    },
+    {
+      "chunkIndex": 112,
+      "title": "Ug3DSection.c",
+      "startLine": 544,
+      "endLine": 549,
+      "text": "status = ProMessageDisplay(msgfile,\n \"USER Enter offset distance from first projection reference\");\n ERROR_CHECK(\"ProMessageDisplay\", \"UserSelectOffsetDistances\", status);\n status = ProMessageDoubleRead(NULL, &offset_vals[0]);\n ERROR_CHECK(\"ProMessageDoubleRead\", \"UserSelectOffsetDistances\", status);",
+      "apiTokens": [
+        "promessagedisplay",
+        "promessagedoubleread"
+      ]
+    },
+    {
+      "chunkIndex": 113,
+      "title": "Ug3DSection.c",
+      "startLine": 550,
+      "endLine": 555,
+      "text": "status = ProMessageDisplay(msgfile,\n \"USER Enter offset distance from second projection reference\");\n ERROR_CHECK(\"ProMessageDisplay\", \"UserSelectOffsetDistances\", status);\n status = ProMessageDoubleRead(NULL, &offset_vals[1]);\n ERROR_CHECK(\"ProMessageDoubleRead\", \"UserSelectOffsetDistances\", status);",
+      "apiTokens": [
+        "promessagedisplay",
+        "promessagedoubleread"
+      ]
+    },
+    {
+      "chunkIndex": 114,
+      "title": "Ug3DSection.c",
+      "startLine": 556,
+      "endLine": 557,
+      "text": "return(status);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 115,
+      "title": "Ug3DSection.c",
+      "startLine": 558,
+      "endLine": 559,
+      "text": "}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 116,
+      "title": "Ug3DSection.c",
+      "startLine": 560,
+      "endLine": 562,
+      "text": "ProError UserCreateTrfMatrix(Matrix_data *m_data)\n{",
+      "apiTokens": [
+        "proerror"
+      ]
+    },
+    {
+      "chunkIndex": 117,
+      "title": "Ug3DSection.c",
+      "startLine": 563,
+      "endLine": 576,
+      "text": "ProPoint3d origin;\n double sel_pnt[3], proj_sel_pnt[3], sel_vect[3];\n double x_plane[3];\n ProVector x, y, sk_plane_norm;\n ProVector d1[2], d2[2], norm;\n int status;\n ProMatrix inv_sk_mtrx;\n ProModelitem sk_modelitem;\n ProSurface sk_surf;\n ProUvParam sk_param;\n /* =============================================================== *\\\n Project point selected on sketch plane onto section\n \\* =============================================================== */",
+      "apiTokens": [
+        "project",
+        "promatrix",
+        "promodelitem",
+        "propoint3d",
+        "prosurface",
+        "prouvparam",
+        "provector"
+      ]
+    },
+    {
+      "chunkIndex": 118,
+      "title": "Ug3DSection.c",
+      "startLine": 577,
+      "endLine": 578,
+      "text": "ProUtilMatrixInvert(m_data->sk_mtrx, inv_sk_mtrx);",
+      "apiTokens": [
+        "proutilmatrixinvert"
+      ]
+    },
+    {
+      "chunkIndex": 119,
+      "title": "Ug3DSection.c",
+      "startLine": 579,
+      "endLine": 587,
+      "text": "status = ProSelectionUvParamGet(m_data->sk_plane, sk_param);\n ERROR_CHECK(\"ProSelectionUvParamGet\", \"UserCreateTrfMatrix\", status);\n status = ProSelectionModelitemGet(m_data->sk_plane, &sk_modelitem);\n ERROR_CHECK(\"ProSelectionModelitemGet\", \"UserCreateTrfMatrix\", status);\n status = ProGeomitemToSurface((ProGeomitem *)&sk_modelitem, &sk_surf);\n ERROR_CHECK(\"ProGeomitemToSurface\", \"UserCreateTrfMatrix\", status);\n status = ProSurfaceXyzdataEval(sk_surf, sk_param, sel_pnt, d1, d2, norm);\n ERROR_CHECK(\"ProSurfaceXyzdataEval\", \"UserCreateTrfMatrix\", status);",
+      "apiTokens": [
+        "progeomitem",
+        "progeomitemtosurface",
+        "proselectionmodelitemget",
+        "proselectionuvparamget",
+        "prosurfacexyzdataeval"
+      ]
+    },
+    {
+      "chunkIndex": 120,
+      "title": "Ug3DSection.c",
+      "startLine": 588,
+      "endLine": 590,
+      "text": "ProUtilPointTrans(inv_sk_mtrx, sel_pnt, proj_sel_pnt);\n proj_sel_pnt[2] = 0.0;",
+      "apiTokens": [
+        "proutilpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 121,
+      "title": "Ug3DSection.c",
+      "startLine": 591,
+      "endLine": 595,
+      "text": "/* =============================================================== *\\\n Create x and y vectors of transformation matrix such that\n\tselected point on sketch plane is in first quadrant\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 122,
+      "title": "Ug3DSection.c",
+      "startLine": 596,
+      "endLine": 597,
+      "text": "ProUtilLineLineX(m_data->x_axis, m_data->y_axis, origin);",
+      "apiTokens": [
+        "proutillinelinex"
+      ]
+    },
+    {
+      "chunkIndex": 123,
+      "title": "Ug3DSection.c",
+      "startLine": 598,
+      "endLine": 601,
+      "text": "ProUtilVectorDiff(proj_sel_pnt, origin, sel_vect);\n sel_vect[2] = 0.0;\n ProUtilVectorNormalize(sel_vect, sel_vect);",
+      "apiTokens": [
+        "proutilvectordiff",
+        "proutilvectornormalize"
+      ]
+    },
+    {
+      "chunkIndex": 124,
+      "title": "Ug3DSection.c",
+      "startLine": 602,
+      "endLine": 604,
+      "text": "ProUtilVectorDiff(m_data->x_axis[0], m_data->x_axis[1], x);\n ProUtilVectorNormalize(x, x);",
+      "apiTokens": [
+        "proutilvectordiff",
+        "proutilvectornormalize"
+      ]
+    },
+    {
+      "chunkIndex": 125,
+      "title": "Ug3DSection.c",
+      "startLine": 605,
+      "endLine": 607,
+      "text": "ProUtilVectorDiff(m_data->y_axis[0], m_data->y_axis[1], y);\n ProUtilVectorNormalize(y, y);",
+      "apiTokens": [
+        "proutilvectordiff",
+        "proutilvectornormalize"
+      ]
+    },
+    {
+      "chunkIndex": 126,
+      "title": "Ug3DSection.c",
+      "startLine": 608,
+      "endLine": 609,
+      "text": "/* ========= Selected point should be in first quadrant ======= */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 127,
+      "title": "Ug3DSection.c",
+      "startLine": 610,
+      "endLine": 612,
+      "text": "if ((ProUtilVectorDot(x,sel_vect)) < 0.0)\n ProUtilVectorScale(-1.0, x, x);",
+      "apiTokens": [
+        "proutilvectordot",
+        "proutilvectorscale"
+      ]
+    },
+    {
+      "chunkIndex": 128,
+      "title": "Ug3DSection.c",
+      "startLine": 613,
+      "endLine": 615,
+      "text": "if ((ProUtilVectorDot(y,sel_vect)) < 0.0)\n ProUtilVectorScale(-1.0, y, y);",
+      "apiTokens": [
+        "proutilvectordot",
+        "proutilvectorscale"
+      ]
+    },
+    {
+      "chunkIndex": 129,
+      "title": "Ug3DSection.c",
+      "startLine": 616,
+      "endLine": 618,
+      "text": "/* ========= Make sure surface normal is properly oriented ======= */\n/* ========= with respect to x and y ============================= */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 130,
+      "title": "Ug3DSection.c",
+      "startLine": 619,
+      "endLine": 622,
+      "text": "ProUtilVectorCross(x, y, sk_plane_norm);\n ProUtilVectorTrans(m_data->sk_mtrx, sk_plane_norm, sk_plane_norm);\n ProUtilMatrixCopy(NULL, m_data->sec_trf);",
+      "apiTokens": [
+        "proutilmatrixcopy",
+        "proutilvectorcross",
+        "proutilvectortrans"
+      ]
+    },
+    {
+      "chunkIndex": 131,
+      "title": "Ug3DSection.c",
+      "startLine": 623,
+      "endLine": 630,
+      "text": "if ((ProUtilVectorDot(sk_plane_norm, m_data->sk_mtrx[2])) < 0.0)\n {\n ProUtilVectorCopy(y, m_data->sec_trf[0]);\n ProUtilVectorCopy(x, m_data->sec_trf[1]);\n ProUtilVectorCopy(NULL, m_data->sec_trf[2]);\n ProUtilVectorCopy(origin, m_data->sec_trf[3]);\n }",
+      "apiTokens": [
+        "proutilvectorcopy",
+        "proutilvectordot"
+      ]
+    },
+    {
+      "chunkIndex": 132,
+      "title": "Ug3DSection.c",
+      "startLine": 631,
+      "endLine": 638,
+      "text": "else\n {\n ProUtilVectorCopy(x, m_data->sec_trf[0]);\n ProUtilVectorCopy(y, m_data->sec_trf[1]);\n ProUtilVectorCopy(NULL, m_data->sec_trf[2]);\n ProUtilVectorCopy(origin, m_data->sec_trf[3]);\n }",
+      "apiTokens": [
+        "proutilvectorcopy"
+      ]
+    },
+    {
+      "chunkIndex": 133,
+      "title": "Ug3DSection.c",
+      "startLine": 639,
+      "endLine": 640,
+      "text": "m_data->sec_trf[2][2] = m_data->sec_trf[3][3] = 1.0;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 134,
+      "title": "Ug3DSection.c",
+      "startLine": 641,
+      "endLine": 651,
+      "text": "/* =============================================================== *\\\n Calculate rotation angle\n\\* =============================================================== */\n x_plane[0] = 1.0;\n x_plane[1] = x_plane[2] = 0.0;\n ProUtilVectorCross(x_plane, m_data->sk_mtrx[0], norm);\n ProUtilVectorCross(m_data->sec_trf[0], m_data->sec_trf[1], sk_plane_norm);\n m_data->angle = fabs(acos(ProUtilVectorDot(x_plane, m_data->sec_trf[0])));\n if (ProUtilVectorDot(norm, sk_plane_norm) < 0.0)\n m_data->angle *= -1.0;",
+      "apiTokens": [
+        "proutilvectorcross",
+        "proutilvectordot"
+      ]
+    },
+    {
+      "chunkIndex": 135,
+      "title": "Ug3DSection.c",
+      "startLine": 652,
+      "endLine": 653,
+      "text": "return(status);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 136,
+      "title": "Ug3DSection.c",
+      "startLine": 654,
+      "endLine": 655,
+      "text": "}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 137,
+      "title": "Ug3DSection.c",
+      "startLine": 656,
+      "endLine": 674,
+      "text": "/*====================================================================*\\\nFUNCTION: UserSectionReplace\nPURPOSE: Menu button action function for section replacement\n \\*====================================================================*/\nProError UserSectionReplace ()\n{\n ProError status;\n ProSelection* sel_array;\n int n_sels;\n ProFeature feat;\n ProElement sk_elem_tree;\n ProElempath sk_elem_path;\n ProElempathItem elem_path_data [3];\n ProElement sk_elem;\n ProSection sect_handle;\n ProFeatureCreateOptions *options = 0;\n int n_opts = 1;\n ProErrorlist redef_errs;",
+      "apiTokens": [
+        "proelement",
+        "proelempath",
+        "proelempathitem",
+        "proerror",
+        "proerrorlist",
+        "profeature",
+        "profeaturecreateoptions",
+        "prosection",
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 138,
+      "title": "Ug3DSection.c",
+      "startLine": 675,
+      "endLine": 679,
+      "text": "elem_path_data [0].type = PRO_ELEM_PATH_ITEM_TYPE_ID;\n elem_path_data [0].path_item.elem_id = PRO_E_STD_SECTION;\n elem_path_data [1].type = PRO_ELEM_PATH_ITEM_TYPE_ID;\n elem_path_data [1].path_item.elem_id = PRO_E_SKETCHER;",
+      "apiTokens": [
+        "pro_e_sketcher",
+        "pro_e_std_section",
+        "pro_elem_path_item_type_id"
+      ]
+    },
+    {
+      "chunkIndex": 139,
+      "title": "Ug3DSection.c",
+      "startLine": 680,
+      "endLine": 684,
+      "text": "status = ProSelect (\"feature\", 1, NULL, NULL, NULL, NULL, &sel_array, &n_sels);\n ERROR_CHECK (\"ProSelect\", \"UserSectionReplace\", status);\n if (status != PRO_TK_NO_ERROR)\n\treturn status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselect"
+      ]
+    },
+    {
+      "chunkIndex": 140,
+      "title": "Ug3DSection.c",
+      "startLine": 685,
+      "endLine": 687,
+      "text": "status = ProSelectionModelitemGet (sel_array [0], &feat);\n ERROR_CHECK (\"ProSelectionModelitemGet\", \"UserSectionReplace\", status);",
+      "apiTokens": [
+        "proselectionmodelitemget"
+      ]
+    },
+    {
+      "chunkIndex": 141,
+      "title": "Ug3DSection.c",
+      "startLine": 688,
+      "endLine": 693,
+      "text": "/*--------------------------------------------------------------------*\\\n Find the sketch handle from the feature handle.\n \\*--------------------------------------------------------------------*/\n status = ProFeatureElemtreeExtract (&feat, NULL, PRO_FEAT_EXTRACT_NO_OPTS, &sk_elem_tree);\n ERROR_CHECK (\"ProFeatureElemtreeExtract()\", \"UserSectionReplace\", status);",
+      "apiTokens": [
+        "pro_feat_extract_no_opts",
+        "profeatureelemtreeextract"
+      ]
+    },
+    {
+      "chunkIndex": 142,
+      "title": "Ug3DSection.c",
+      "startLine": 694,
+      "endLine": 696,
+      "text": "status = ProElempathAlloc (&sk_elem_path);\n ERROR_CHECK (\"ProElempathAlloc()\", \"UserSectionReplace\", status);",
+      "apiTokens": [
+        "proelempathalloc"
+      ]
+    },
+    {
+      "chunkIndex": 143,
+      "title": "Ug3DSection.c",
+      "startLine": 697,
+      "endLine": 699,
+      "text": "status = ProElempathDataSet (sk_elem_path, elem_path_data, 2);\n ERROR_CHECK (\"ProElempathDataSet()\", \"UserSectionReplace\", status);",
+      "apiTokens": [
+        "proelempathdataset"
+      ]
+    },
+    {
+      "chunkIndex": 144,
+      "title": "Ug3DSection.c",
+      "startLine": 700,
+      "endLine": 703,
+      "text": "status = ProElemtreeElementGet (sk_elem_tree, sk_elem_path,\n &sk_elem);\n ERROR_CHECK (\"ProElemtreeElementGet()\", \"UserSectionReplace\", status);",
+      "apiTokens": [
+        "proelemtreeelementget"
+      ]
+    },
+    {
+      "chunkIndex": 145,
+      "title": "Ug3DSection.c",
+      "startLine": 704,
+      "endLine": 705,
+      "text": "ProElempathFree (&sk_elem_path);",
+      "apiTokens": [
+        "proelempathfree"
+      ]
+    },
+    {
+      "chunkIndex": 146,
+      "title": "Ug3DSection.c",
+      "startLine": 706,
+      "endLine": 708,
+      "text": "status = ProElementSpecialvalueGet(sk_elem, NULL, (ProAppData *) &sect_handle);\n ERROR_CHECK (\"ProElementSpecialvalueGet()\", \"UserSectionReplace\", status);",
+      "apiTokens": [
+        "proappdata",
+        "proelementspecialvalueget"
+      ]
+    },
+    {
+      "chunkIndex": 147,
+      "title": "Ug3DSection.c",
+      "startLine": 709,
+      "endLine": 714,
+      "text": "/*--------------------------------------------------------------------*\\\n Replace the section entity\n \\*--------------------------------------------------------------------*/\n status = UserSectionCircleToEllipseReplace (sect_handle);\n ERROR_CHECK (\"UserSectionCircleToEllipseReplace\", \"UserSectionReplace\", status);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 148,
+      "title": "Ug3DSection.c",
+      "startLine": 715,
+      "endLine": 719,
+      "text": "if (status == PRO_TK_NO_ERROR)\n {\n status = ProArrayAlloc(1,sizeof(ProFeatureCreateOptions),\n 1, (ProArray*)&options);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proarray",
+        "proarrayalloc",
+        "profeaturecreateoptions"
+      ]
+    },
+    {
+      "chunkIndex": 149,
+      "title": "Ug3DSection.c",
+      "startLine": 720,
+      "endLine": 721,
+      "text": "options[0]= PRO_FEAT_CR_DO_NOT_DISPLAY;",
+      "apiTokens": [
+        "pro_feat_cr_do_not_display"
+      ]
+    },
+    {
+      "chunkIndex": 150,
+      "title": "Ug3DSection.c",
+      "startLine": 722,
+      "endLine": 724,
+      "text": "status = ProFeatureWithoptionsRedefine (NULL, &feat, sk_elem_tree,\n options, PRO_REGEN_NO_FLAGS, &redef_errs);",
+      "apiTokens": [
+        "pro_regen_no_flags",
+        "profeaturewithoptionsredefine"
+      ]
+    },
+    {
+      "chunkIndex": 151,
+      "title": "Ug3DSection.c",
+      "startLine": 725,
+      "endLine": 726,
+      "text": "ERROR_CHECK (\"ProFeatureWithoptionsRedefine()\", \"UserSectionReplace\", status);",
+      "apiTokens": [
+        "profeaturewithoptionsredefine"
+      ]
+    },
+    {
+      "chunkIndex": 152,
+      "title": "Ug3DSection.c",
+      "startLine": 727,
+      "endLine": 728,
+      "text": "status = ProArrayFree((ProArray*)&options);",
+      "apiTokens": [
+        "proarray",
+        "proarrayfree"
+      ]
+    },
+    {
+      "chunkIndex": 153,
+      "title": "Ug3DSection.c",
+      "startLine": 729,
+      "endLine": 731,
+      "text": "ProWindowRepaint (-1);\n }",
+      "apiTokens": [
+        "prowindowrepaint"
+      ]
+    },
+    {
+      "chunkIndex": 154,
+      "title": "Ug3DSection.c",
+      "startLine": 732,
+      "endLine": 734,
+      "text": "return (1);\n}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 155,
+      "title": "Ug3DSection.c",
+      "startLine": 735,
+      "endLine": 746,
+      "text": "/*====================================================================*\\\nFUNCTION: UserSectionCircleToEllipseReplace\nPURPOSE: Replace a circular sketch entity with ellipse entity\n\\*====================================================================*/\n ProError UserSectionCircleToEllipseReplace (ProSection sect_handle)\n{\n ProError status;\n ProBoolean is_proj;\n ProIntlist id_array;\n int array_size, i, replace_id;\n Pro2dEntdef* ent_def;",
+      "apiTokens": [
+        "pro2dentdef",
+        "proboolean",
+        "proerror",
+        "prointlist",
+        "prosection"
+      ]
+    },
+    {
+      "chunkIndex": 156,
+      "title": "Ug3DSection.c",
+      "startLine": 747,
+      "endLine": 753,
+      "text": "Pro2dEllipsedef ellipse_def;\n Pro2dCircledef* circle_def;\n int project_1 = -1;\n int project_2 = -1;\n int circle_id = -1;\n int ellipse_id;",
+      "apiTokens": [
+        "pro2dcircledef",
+        "pro2dellipsedef"
+      ]
+    },
+    {
+      "chunkIndex": 157,
+      "title": "Ug3DSection.c",
+      "startLine": 754,
+      "endLine": 758,
+      "text": "int ent_ids [2];\n ProSectionPointType pnt_types [2];\n Pro2dPnt place_pnt = {0.0, 0.0};\n int dim_id;",
+      "apiTokens": [
+        "pro2dpnt",
+        "prosectionpointtype"
+      ]
+    },
+    {
+      "chunkIndex": 158,
+      "title": "Ug3DSection.c",
+      "startLine": 759,
+      "endLine": 760,
+      "text": "ProWSecerror sec_errs;",
+      "apiTokens": [
+        "prowsecerror"
+      ]
+    },
+    {
+      "chunkIndex": 159,
+      "title": "Ug3DSection.c",
+      "startLine": 761,
+      "endLine": 766,
+      "text": "/*--------------------------------------------------------------------*\\\n\tGet existing entities (needed to do the replacement)\n\\*--------------------------------------------------------------------*/\n status = ProSectionEntityIdsGet (sect_handle, &id_array, &array_size);\n ERROR_CHECK (\"ProSectionEntityIdsGet()\", \"UserSectionCircleToEllipseReplace\", status);",
+      "apiTokens": [
+        "prosectionentityidsget"
+      ]
+    },
+    {
+      "chunkIndex": 160,
+      "title": "Ug3DSection.c",
+      "startLine": 767,
+      "endLine": 770,
+      "text": "for (i = 0; i < array_size; i++)\n {\n status = ProSectionEntityGet (sect_handle, id_array[i], &ent_def);",
+      "apiTokens": [
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 161,
+      "title": "Ug3DSection.c",
+      "startLine": 771,
+      "endLine": 777,
+      "text": "if (ent_def->type == PRO_2D_LINE)\n {\n /*--------------------------------------------------------------------*\\\n Check for reference entity\n \\*--------------------------------------------------------------------*/\n status = ProSectionEntityIsProjection (sect_handle, id_array [i], &is_proj);",
+      "apiTokens": [
+        "pro_2d_line",
+        "prosectionentityisprojection"
+      ]
+    },
+    {
+      "chunkIndex": 162,
+      "title": "Ug3DSection.c",
+      "startLine": 778,
+      "endLine": 800,
+      "text": "if (!is_proj)\n return /*PRO_TK_UNAV_SEC;*/13;\n else\n {\n if (project_1 == -1)\n project_1 = id_array [i];\n else if (project_2 == -1)\n project_2 = id_array [i];\n else\n return /*PRO_TK_UNAV_SEC;*/14;\n }\n }\n else if (ent_def->type == PRO_2D_CIRCLE)\n {\n circle_id = id_array [i];\n circle_def = (Pro2dCircledef*)ent_def;\n }\n else\n return /*PRO_TK_UNAV_SEC;*/15;\n }\n if (project_1 == -1 || project_2 == -1 || circle_id == -1)\n return /*PRO_TK_UNAV_SEC;*/16;",
+      "apiTokens": [
+        "pro2dcircledef",
+        "pro_2d_circle",
+        "pro_tk_unav_sec"
+      ]
+    },
+    {
+      "chunkIndex": 163,
+      "title": "Ug3DSection.c",
+      "startLine": 801,
+      "endLine": 802,
+      "text": "ProArrayFree ((ProArray*)&id_array);",
+      "apiTokens": [
+        "proarray",
+        "proarrayfree"
+      ]
+    },
+    {
+      "chunkIndex": 164,
+      "title": "Ug3DSection.c",
+      "startLine": 803,
+      "endLine": 810,
+      "text": "/*--------------------------------------------------------------------*\\\n Add the new entity (ellipse)\n\\*--------------------------------------------------------------------*/\n ellipse_def.type = PRO_2D_ELLIPSE;\n memcpy (ellipse_def.origin, circle_def->center, sizeof (Pro2dPnt));\n ellipse_def.x_radius = circle_def->radius * 1.2;\n ellipse_def.y_radius = circle_def->radius * 0.8;",
+      "apiTokens": [
+        "pro2dpnt",
+        "pro_2d_ellipse"
+      ]
+    },
+    {
+      "chunkIndex": 165,
+      "title": "Ug3DSection.c",
+      "startLine": 811,
+      "endLine": 813,
+      "text": "status = ProSectionEntityAdd (sect_handle, (Pro2dEntdef*)&ellipse_def, &ellipse_id);\n ERROR_CHECK (\"ProSectionEntityAdd()\", \"UserSectionCircleToEllipseReplace\", status);",
+      "apiTokens": [
+        "pro2dentdef",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 166,
+      "title": "Ug3DSection.c",
+      "startLine": 814,
+      "endLine": 824,
+      "text": "/*--------------------------------------------------------------------*\\\n\tManually dimension to new entity to the reference entities\n -- The replacement process will remove projected entities not currently in use.\n -- Adding dimensions from the replacement ellipse to the projected entities\n forces the entities to remain.\n \\*--------------------------------------------------------------------*/\n ent_ids [0] = project_1;\n ent_ids [1] = ellipse_id;\n pnt_types [0] = PRO_ENT_WHOLE;\n pnt_types [1] = PRO_ENT_CENTER;",
+      "apiTokens": [
+        "pro_ent_center",
+        "pro_ent_whole"
+      ]
+    },
+    {
+      "chunkIndex": 167,
+      "title": "Ug3DSection.c",
+      "startLine": 825,
+      "endLine": 827,
+      "text": "status = ProSecdimCreate (sect_handle, ent_ids, pnt_types, 2, PRO_TK_DIM_LINE_POINT, place_pnt, &dim_id);\n ERROR_CHECK (\"ProSecdimCreate()\", \"UserSectionCircleToEllipseReplace\", status);",
+      "apiTokens": [
+        "pro_tk_dim_line_point",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 168,
+      "title": "Ug3DSection.c",
+      "startLine": 828,
+      "endLine": 831,
+      "text": "ent_ids [0] = project_2;\n status = ProSecdimCreate (sect_handle, ent_ids, pnt_types, 2, PRO_TK_DIM_LINE_POINT, place_pnt, &dim_id);\n ERROR_CHECK (\"ProSecdimCreate()\", \"UserSectionCircleToEllipseReplace\", status);",
+      "apiTokens": [
+        "pro_tk_dim_line_point",
+        "prosecdimcreate"
+      ]
+    },
+    {
+      "chunkIndex": 169,
+      "title": "Ug3DSection.c",
+      "startLine": 832,
+      "endLine": 838,
+      "text": "/*--------------------------------------------------------------------*\\\n\tPerform the replacement\n \\*--------------------------------------------------------------------*/\n status = ProSectionEntityReplace (sect_handle, circle_id,\n ellipse_id);\n ERROR_CHECK (\"ProSectionEntityReplace()\", \"UserSectionCircleToEllipseReplace\", status);",
+      "apiTokens": [
+        "prosectionentityreplace"
+      ]
+    },
+    {
+      "chunkIndex": 170,
+      "title": "Ug3DSection.c",
+      "startLine": 839,
+      "endLine": 844,
+      "text": "/*--------------------------------------------------------------------*\\\n\tFinish up dimensioning (x- and y- radius dimensions)\n\\*--------------------------------------------------------------------*/\n status = ProSectionAutodim (sect_handle, &sec_errs);\n ERROR_CHECK (\"ProSectionAutodim()\", \"UserSectionCircleToEllipseReplace\", status);",
+      "apiTokens": [
+        "prosectionautodim"
+      ]
+    },
+    {
+      "chunkIndex": 171,
+      "title": "Ug3DSection.c",
+      "startLine": 845,
+      "endLine": 850,
+      "text": "if ( status != PRO_TK_NO_ERROR )\n {\n UserSecerrorPrint ( &sec_errs );\n return status;\n }",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 172,
+      "title": "Ug3DSection.c",
+      "startLine": 851,
+      "endLine": 853,
+      "text": "status = ProSectionRegenerate (sect_handle, &sec_errs);\n ERROR_CHECK (\"ProSectionRegenerate()\", \"UserSectionCircleToEllipseReplace\", status);",
+      "apiTokens": [
+        "prosectionregenerate"
+      ]
+    },
+    {
+      "chunkIndex": 173,
+      "title": "Ug3DSection.c",
+      "startLine": 854,
+      "endLine": 858,
+      "text": "if ( status != PRO_TK_NO_ERROR )\n {\n UserSecerrorPrint ( &sec_errs );\n }",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 174,
+      "title": "Ug3DSection.c",
+      "startLine": 859,
+      "endLine": 861,
+      "text": "return (status);\n}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 175,
+      "title": "Ug3DSection.c",
+      "startLine": 862,
+      "endLine": 873,
+      "text": "/* =============================================================== *\\\n Function: UserSectionPointBuild(ProSection section, ProSelection *sketch_refs)\n Purpose: Creates a 3D Section consisting of Geometry Points\n\\* =============================================================== */\nProError UserSectionPointBuild(ProSection section, ProSelection *sketch_refs)\n{\n int status, i, num_errors, err_counter, proj_ids[2];\n int point_id;\n double offsets[2];\n char msg[PRO_PATH_SIZE];\n ProMsg wmsg;",
+      "apiTokens": [
+        "pro_path_size",
+        "proerror",
+        "promsg",
+        "prosection",
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 176,
+      "title": "Ug3DSection.c",
+      "startLine": 874,
+      "endLine": 875,
+      "text": "Matrix_data matrix_data;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 177,
+      "title": "Ug3DSection.c",
+      "startLine": 876,
+      "endLine": 880,
+      "text": "ProSelection *proj_ents;\n ProWSecerror sec_errors;\n Pro2dPointdef point;\n Pro2dLinedef *btm_linedef, *left_linedef;",
+      "apiTokens": [
+        "pro2dlinedef",
+        "pro2dpointdef",
+        "proselection",
+        "prowsecerror"
+      ]
+    },
+    {
+      "chunkIndex": 178,
+      "title": "Ug3DSection.c",
+      "startLine": 881,
+      "endLine": 882,
+      "text": "ProStringToWstring(msgfile, \"msg_ug3dsketch.txt\");",
+      "apiTokens": [
+        "prostringtowstring"
+      ]
+    },
+    {
+      "chunkIndex": 179,
+      "title": "Ug3DSection.c",
+      "startLine": 883,
+      "endLine": 886,
+      "text": "/* =============================================================== *\\\n Obtain projection entity handles as ProSelection structures\n\\* =============================================================== */",
+      "apiTokens": [
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 180,
+      "title": "Ug3DSection.c",
+      "startLine": 887,
+      "endLine": 889,
+      "text": "status = UserSelectProjectionEntities(&proj_ents);\n ERROR_CHECK(\"UserSelectrojectionEntities\", \"UserSectionPointBuild\", status);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 181,
+      "title": "Ug3DSection.c",
+      "startLine": 890,
+      "endLine": 893,
+      "text": "/* =============================================================== *\\\n Project reference edges onto section\n\\* =============================================================== */",
+      "apiTokens": [
+        "project"
+      ]
+    },
+    {
+      "chunkIndex": 182,
+      "title": "Ug3DSection.c",
+      "startLine": 894,
+      "endLine": 901,
+      "text": "for (i = 0; i < 2; i++)\n {\n status = ProSectionEntityFromProjection(section, proj_ents[i], &proj_ids[i]);\n ERROR_CHECK(\"ProSectionEntityFromProjection\", \"UserSectionPointBuild\", status);\n if (status != PRO_TK_NO_ERROR)\n return(status);\n }",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosectionentityfromprojection"
+      ]
+    },
+    {
+      "chunkIndex": 183,
+      "title": "Ug3DSection.c",
+      "startLine": 902,
+      "endLine": 906,
+      "text": "/* =============================================================== *\\\n Create section csys from edges, and obtion transformation\n matrix between sketch plane csys and section csys\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 184,
+      "title": "Ug3DSection.c",
+      "startLine": 907,
+      "endLine": 909,
+      "text": "status = ProSectionEntityGet(section, proj_ids[0], (Pro2dEntdef **)&btm_linedef);\n ERROR_CHECK(\"ProSectionEntityGet\", \"UserSectionPointBuild\", status);",
+      "apiTokens": [
+        "pro2dentdef",
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 185,
+      "title": "Ug3DSection.c",
+      "startLine": 910,
+      "endLine": 916,
+      "text": "for (i = 0; i < 2; i++)\n {\n matrix_data.x_axis[0][i] = btm_linedef->end1[i];\n matrix_data.x_axis[1][i] = btm_linedef->end2[i];\n matrix_data.x_axis[i][2] = 0.0;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 186,
+      "title": "Ug3DSection.c",
+      "startLine": 917,
+      "endLine": 919,
+      "text": "status = ProSectionEntityGet(section, proj_ids[1], (Pro2dEntdef **)&left_linedef);\n ERROR_CHECK(\"ProSectionEntityGet\", \"UserSectionPointBuild\", status);",
+      "apiTokens": [
+        "pro2dentdef",
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 187,
+      "title": "Ug3DSection.c",
+      "startLine": 920,
+      "endLine": 926,
+      "text": "for (i = 0; i < 2; i++)\n {\n matrix_data.y_axis[0][i] = left_linedef->end1[i];\n matrix_data.y_axis[1][i] = left_linedef->end2[i];\n matrix_data.y_axis[i][2] = 0.0;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 188,
+      "title": "Ug3DSection.c",
+      "startLine": 927,
+      "endLine": 929,
+      "text": "status = ProSectionLocationGet(section, matrix_data.sk_mtrx);\n ERROR_CHECK(\"ProSectionLocationGet\", \"UserCreateTrfMatrix\", status);",
+      "apiTokens": [
+        "prosectionlocationget"
+      ]
+    },
+    {
+      "chunkIndex": 189,
+      "title": "Ug3DSection.c",
+      "startLine": 930,
+      "endLine": 932,
+      "text": "status = ProSelectionCopy(sketch_refs[0], &(matrix_data.sk_plane));\n ERROR_CHECK(\"ProSelectionCopy\", \"UserSectionPointBuild\", status) ;",
+      "apiTokens": [
+        "proselectioncopy"
+      ]
+    },
+    {
+      "chunkIndex": 190,
+      "title": "Ug3DSection.c",
+      "startLine": 933,
+      "endLine": 935,
+      "text": "status = UserCreateTrfMatrix(&matrix_data);\n ERROR_CHECK(\"UseCreateTrfMatrix\", \"UserSectionPointBuild\", status);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 191,
+      "title": "Ug3DSection.c",
+      "startLine": 936,
+      "endLine": 939,
+      "text": "/* =============================================================== *\\\n Obtain offset values from projection entities\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 192,
+      "title": "Ug3DSection.c",
+      "startLine": 940,
+      "endLine": 942,
+      "text": "status = UserSelectOffsetDistances(offsets);\n ERROR_CHECK(\"UserSelectOffsetDistances\", \"UserSectionPointBuild\", status);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 193,
+      "title": "Ug3DSection.c",
+      "startLine": 943,
+      "endLine": 948,
+      "text": "/* =============================================================== *\\\n Add the required point(s)\n Currently only one point is added\n This may be extended to add any number of points\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 194,
+      "title": "Ug3DSection.c",
+      "startLine": 949,
+      "endLine": 952,
+      "text": "point.type = PRO_2D_POINT;\n point.pnt[0] = 100;\n point.pnt[1] = 100;",
+      "apiTokens": [
+        "pro_2d_point"
+      ]
+    },
+    {
+      "chunkIndex": 195,
+      "title": "Ug3DSection.c",
+      "startLine": 953,
+      "endLine": 954,
+      "text": "ProUtil2DPointTrans(matrix_data.sec_trf, point.pnt, point.pnt );",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 196,
+      "title": "Ug3DSection.c",
+      "startLine": 955,
+      "endLine": 960,
+      "text": "status = ProSectionEntityAdd (section, (Pro2dEntdef*)&point, &point_id);\n ERROR_CHECK(\"ProSectionEntityAdd - 1\", \"UserSectionPointBuild\", status);\n status = ProSectionEntityConstructionSet(section, point_id,\n PRO_B_FALSE);\n ERROR_CHECK(\"ProSectionEntityConstructionSet - 1\", \"UserSectionPointBuild\", status);",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_b_false",
+        "prosectionentityadd",
+        "prosectionentityconstructionset"
+      ]
+    },
+    {
+      "chunkIndex": 197,
+      "title": "Ug3DSection.c",
+      "startLine": 961,
+      "endLine": 964,
+      "text": "/* =============================================================== *\\\n Dimension, Solve and regenerate the section\n\\* =============================================================== */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 198,
+      "title": "Ug3DSection.c",
+      "startLine": 965,
+      "endLine": 967,
+      "text": "status = ProSecerrorAlloc(&sec_errors);\n ERROR_CHECK(\"ProSecerrorAlloc\", \"UserSectionPointBuild\", status);",
+      "apiTokens": [
+        "prosecerroralloc"
+      ]
+    },
+    {
+      "chunkIndex": 199,
+      "title": "Ug3DSection.c",
+      "startLine": 968,
+      "endLine": 969,
+      "text": "status = ProSectionAutodim(section, &sec_errors);",
+      "apiTokens": [
+        "prosectionautodim"
+      ]
+    },
+    {
+      "chunkIndex": 200,
+      "title": "Ug3DSection.c",
+      "startLine": 970,
+      "endLine": 975,
+      "text": "if (status != 0)\n {\n UserSecerrorPrint ( &sec_errors );\n return status;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 201,
+      "title": "Ug3DSection.c",
+      "startLine": 976,
+      "endLine": 982,
+      "text": "status = ProSectionRegenerate(section, &sec_errors);\n if (status != 0)\n {\n UserSecerrorPrint ( &sec_errors );\n return status;\n }",
+      "apiTokens": [
+        "prosectionregenerate"
+      ]
+    },
+    {
+      "chunkIndex": 202,
+      "title": "Ug3DSection.c",
+      "startLine": 983,
+      "endLine": 985,
+      "text": "status = ProSelectionFree(&(matrix_data.sk_plane));\n ERROR_CHECK(\"ProSelectionFree\", \"UserSectionPointBuild\", status);",
+      "apiTokens": [
+        "proselectionfree"
+      ]
+    },
+    {
+      "chunkIndex": 203,
+      "title": "Ug3DSection.c",
+      "startLine": 986,
+      "endLine": 988,
+      "text": "free(temp1);\n free(temp2);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 204,
+      "title": "Ug3DSection.c",
+      "startLine": 989,
+      "endLine": 991,
+      "text": "temp1 = NULL;\n temp2 = NULL;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 205,
+      "title": "Ug3DSection.c",
+      "startLine": 992,
+      "endLine": 994,
+      "text": "return(status);\n}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 206,
+      "title": "Ug3DSection.c",
+      "startLine": 995,
+      "endLine": 1003,
+      "text": "/* Purpose : To print the Section errors and then free memory */\nProError UserSecerrorPrint ( ProWSecerror *section_errors )\n{\n ProError status;\n ProMsg error_message;\n char error_message_s[PRO_PATH_SIZE];\n int error_count;\n int n_sec, error_id;",
+      "apiTokens": [
+        "pro_path_size",
+        "proerror",
+        "promsg",
+        "prowsecerror"
+      ]
+    },
+    {
+      "chunkIndex": 207,
+      "title": "Ug3DSection.c",
+      "startLine": 1004,
+      "endLine": 1006,
+      "text": "status = ProSecerrorCount ( section_errors, &n_sec );\n ERROR_CHECK (\" ProSecerrorCount\", \"UserSecerrorPrint\", status );",
+      "apiTokens": [
+        "prosecerrorcount"
+      ]
+    },
+    {
+      "chunkIndex": 208,
+      "title": "Ug3DSection.c",
+      "startLine": 1007,
+      "endLine": 1008,
+      "text": "ProTKPrintf(\"Number of errors in ProWSecerror = %d \\n\",n_sec );",
+      "apiTokens": [
+        "protkprintf",
+        "prowsecerror"
+      ]
+    },
+    {
+      "chunkIndex": 209,
+      "title": "Ug3DSection.c",
+      "startLine": 1009,
+      "endLine": 1029,
+      "text": "if ( status == PRO_TK_NO_ERROR )\n {\n for ( error_count = 0; error_count < n_sec; error_count++ )\n\t{\n status = ProSecerrorMsgGet ( *section_errors, error_count, error_message);\n ERROR_CHECK (\" ProSecerrorMsgGet\", \"UserSecerrorPrint\", status );\n if ( status == PRO_TK_NO_ERROR )\n {\n status = ProSecerrorItemGet ( *section_errors, error_count, &error_id);\n ERROR_CHECK (\" ProSecerrorItemGet\", \"UserSecerrorPrint\", status );\n if ( status == PRO_TK_NO_ERROR )\n {\n ProWstringToString (error_message_s, error_message);\n ProTKPrintf(\" %s : Problem ID : %d \\n\", error_message_s, error_id );\n }\n }\n\t}\n }\n status = ProSecerrorFree ( section_errors );\n ERROR_CHECK (\" ProSecerrorFree\", \"UserSecerrorPrint\", status );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "problem",
+        "prosecerrorfree",
+        "prosecerroritemget",
+        "prosecerrormsgget",
+        "protkprintf",
+        "prowstringtostring"
+      ]
+    },
+    {
+      "chunkIndex": 210,
+      "title": "Ug3DSection.c",
+      "startLine": 1030,
+      "endLine": 1033,
+      "text": "return status;\n}\n/*===============================================================*\\",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 211,
+      "title": "Ug3DSection.c",
+      "startLine": 1034,
+      "endLine": 1037,
+      "text": "FUNCTION: UserSweepSectionAdd\n ProError UserSweepSectionAdd ( ProSection );\n PURPOSE: Creates a 2D sketch for sweep section",
+      "apiTokens": [
+        "proerror",
+        "prosection"
+      ]
+    },
+    {
+      "chunkIndex": 212,
+      "title": "Ug3DSection.c",
+      "startLine": 1038,
+      "endLine": 1045,
+      "text": "\\*===============================================================*/\n ProError UserSweepSectionAdd ( ProSection section_here )\n{\n Pro2dLinedef line;\n ProError status;\n int line_id[4];\n int cline_id1, cline_id2;",
+      "apiTokens": [
+        "pro2dlinedef",
+        "proerror",
+        "prosection"
+      ]
+    },
+    {
+      "chunkIndex": 213,
+      "title": "Ug3DSection.c",
+      "startLine": 1046,
+      "endLine": 1049,
+      "text": "ProSelection *proj_ents;\n int proj_ids[2];\n Pro2dLinedef *left_linedef, *btm_linedef;",
+      "apiTokens": [
+        "pro2dlinedef",
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 214,
+      "title": "Ug3DSection.c",
+      "startLine": 1050,
+      "endLine": 1051,
+      "text": "ProName section_name;",
+      "apiTokens": [
+        "proname"
+      ]
+    },
+    {
+      "chunkIndex": 215,
+      "title": "Ug3DSection.c",
+      "startLine": 1052,
+      "endLine": 1056,
+      "text": "ProWSecerror section_errors;\n int n_sec;\n ProMsg error_message;\n char error_message_s[100];",
+      "apiTokens": [
+        "promsg",
+        "prowsecerror"
+      ]
+    },
+    {
+      "chunkIndex": 216,
+      "title": "Ug3DSection.c",
+      "startLine": 1057,
+      "endLine": 1058,
+      "text": "int i, error_id;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 217,
+      "title": "Ug3DSection.c",
+      "startLine": 1059,
+      "endLine": 1061,
+      "text": "status = ProSecerrorAlloc ( &section_errors );\n ERROR_CHECK (\" ProSecerrorAlloc\", \"UserSweepSectionAdd\", status );",
+      "apiTokens": [
+        "prosecerroralloc"
+      ]
+    },
+    {
+      "chunkIndex": 218,
+      "title": "Ug3DSection.c",
+      "startLine": 1062,
+      "endLine": 1064,
+      "text": "{\n /* Adding Projection Entities => Specific to C/S in Sweep */",
+      "apiTokens": [
+        "projection"
+      ]
+    },
+    {
+      "chunkIndex": 219,
+      "title": "Ug3DSection.c",
+      "startLine": 1065,
+      "endLine": 1068,
+      "text": "/*---------------------------------------------------------------*\\\n Get the projection entity handles as ProSelection structures.\n \\*---------------------------------------------------------------*/",
+      "apiTokens": [
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 220,
+      "title": "Ug3DSection.c",
+      "startLine": 1069,
+      "endLine": 1072,
+      "text": "status = UserSelectProjectionEntities (&proj_ents);\n ERROR_CHECK (\" UserSelectProjectionEntities\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 221,
+      "title": "Ug3DSection.c",
+      "startLine": 1073,
+      "endLine": 1076,
+      "text": "/*---------------------------------------------------------------*\\\n Project the reference edges onto the section.\n \\*---------------------------------------------------------------*/",
+      "apiTokens": [
+        "project"
+      ]
+    },
+    {
+      "chunkIndex": 222,
+      "title": "Ug3DSection.c",
+      "startLine": 1077,
+      "endLine": 1082,
+      "text": "for (i = 0; i < 2; i++)\n {\n status = ProSelectionVerify ( proj_ents[i] );\n\tERROR_CHECK (\" ProSelectionVerify\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionverify"
+      ]
+    },
+    {
+      "chunkIndex": 223,
+      "title": "Ug3DSection.c",
+      "startLine": 1083,
+      "endLine": 1087,
+      "text": "status = ProSectionEntityFromProjection ( section_here, proj_ents[i],\n &proj_ids[i]);\n\tERROR_CHECK (\" ProSectionEntityFromProjection\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosectionentityfromprojection"
+      ]
+    },
+    {
+      "chunkIndex": 224,
+      "title": "Ug3DSection.c",
+      "startLine": 1088,
+      "endLine": 1089,
+      "text": "}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 225,
+      "title": "Ug3DSection.c",
+      "startLine": 1090,
+      "endLine": 1094,
+      "text": "status = ProSectionEntityGet ( section_here, proj_ids[0],\n (Pro2dEntdef**)&left_linedef);\n ERROR_CHECK (\" ProSectionEntityGet\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 226,
+      "title": "Ug3DSection.c",
+      "startLine": 1095,
+      "endLine": 1099,
+      "text": "status = ProSectionEntityGet ( section_here, proj_ids[1],\n (Pro2dEntdef**)&btm_linedef);\n ERROR_CHECK (\" ProSectionEntityGet\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 227,
+      "title": "Ug3DSection.c",
+      "startLine": 1100,
+      "endLine": 1101,
+      "text": "}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 228,
+      "title": "Ug3DSection.c",
+      "startLine": 1102,
+      "endLine": 1107,
+      "text": "line.type = PRO_2D_LINE;\n line.end1[0] = 0;\n line.end1[1] = 0;\n line.end2[0] = 100;\n line.end2[1] = 0;",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 229,
+      "title": "Ug3DSection.c",
+      "startLine": 1108,
+      "endLine": 1111,
+      "text": "status = ProSectionEntityAdd ( section_here, (Pro2dEntdef*)&line, &line_id[0] ) ;\n ERROR_CHECK (\" ProSectionEntityAdd\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 230,
+      "title": "Ug3DSection.c",
+      "startLine": 1112,
+      "endLine": 1117,
+      "text": "line.type = PRO_2D_LINE;\n line.end1[0] = 100;\n line.end1[1] = 0;\n line.end2[0] = 100;\n line.end2[1] = 100;",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 231,
+      "title": "Ug3DSection.c",
+      "startLine": 1118,
+      "endLine": 1121,
+      "text": "status = ProSectionEntityAdd ( section_here, (Pro2dEntdef*)&line, &line_id[1] ) ;\n ERROR_CHECK (\" ProSectionEntityAdd\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 232,
+      "title": "Ug3DSection.c",
+      "startLine": 1122,
+      "endLine": 1127,
+      "text": "line.type = PRO_2D_LINE;\n line.end1[0] = 100;\n line.end1[1] = 100;\n line.end2[0] = 0;\n line.end2[1] = 100;",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 233,
+      "title": "Ug3DSection.c",
+      "startLine": 1128,
+      "endLine": 1131,
+      "text": "status = ProSectionEntityAdd ( section_here, (Pro2dEntdef*)&line, &line_id[2] ) ;\n ERROR_CHECK (\" ProSectionEntityAdd\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 234,
+      "title": "Ug3DSection.c",
+      "startLine": 1132,
+      "endLine": 1137,
+      "text": "line.type = PRO_2D_LINE;\n line.end1[0] = 0;\n line.end1[1] = 100;\n line.end2[0] = 0;\n line.end2[1] = 0;",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 235,
+      "title": "Ug3DSection.c",
+      "startLine": 1138,
+      "endLine": 1141,
+      "text": "status = ProSectionEntityAdd ( section_here, (Pro2dEntdef*)&line, &line_id[3] ) ;\n ERROR_CHECK (\" ProSectionEntityAdd\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 236,
+      "title": "Ug3DSection.c",
+      "startLine": 1142,
+      "endLine": 1146,
+      "text": "{\n double epsilon;\n status = ProSectionEpsilonGet( section_here, &epsilon );\n ERROR_CHECK (\" ProSectionEpsilonGet\", \"UserSweepSectionAdd\", status );",
+      "apiTokens": [
+        "prosectionepsilonget"
+      ]
+    },
+    {
+      "chunkIndex": 237,
+      "title": "Ug3DSection.c",
+      "startLine": 1147,
+      "endLine": 1149,
+      "text": "ProTKPrintf (\"The current epsilon is %f\\n\", epsilon );\n }",
+      "apiTokens": [
+        "protkprintf"
+      ]
+    },
+    {
+      "chunkIndex": 238,
+      "title": "Ug3DSection.c",
+      "startLine": 1150,
+      "endLine": 1153,
+      "text": "status = ProSectionEpsilonSet( section_here, 0.1 );\n ERROR_CHECK (\" ProSectionEpsilonSet\", \"UserSweepSectionAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosectionepsilonset"
+      ]
+    },
+    {
+      "chunkIndex": 239,
+      "title": "Ug3DSection.c",
+      "startLine": 1154,
+      "endLine": 1156,
+      "text": "status = ProSectionAutodim ( section_here, &section_errors );\n ERROR_CHECK (\" ProSectionAutodim\", \"UserSweepSectionAdd\", status );",
+      "apiTokens": [
+        "prosectionautodim"
+      ]
+    },
+    {
+      "chunkIndex": 240,
+      "title": "Ug3DSection.c",
+      "startLine": 1157,
+      "endLine": 1162,
+      "text": "if ( status != PRO_TK_NO_ERROR )\n {\n UserSecerrorPrint ( &section_errors );\n return status;\n }",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 241,
+      "title": "Ug3DSection.c",
+      "startLine": 1163,
+      "endLine": 1165,
+      "text": "status = ProSectionRegenerate ( section_here, &section_errors );\n ERROR_CHECK (\" ProSectionRegenerate\", \"UserSweepSectionAdd\", status );",
+      "apiTokens": [
+        "prosectionregenerate"
+      ]
+    },
+    {
+      "chunkIndex": 242,
+      "title": "Ug3DSection.c",
+      "startLine": 1166,
+      "endLine": 1171,
+      "text": "if ( status != PRO_TK_NO_ERROR )\n {\n UserSecerrorPrint ( &section_errors );\n return status;\n }",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 243,
+      "title": "Ug3DSection.c",
+      "startLine": 1172,
+      "endLine": 1173,
+      "text": "return ( status );",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 244,
+      "title": "Ug3DSection.c",
+      "startLine": 1174,
+      "endLine": 1175,
+      "text": "}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 245,
+      "title": "Ug3DSection.c",
+      "startLine": 1176,
+      "endLine": 1177,
+      "text": "/*===============================================================*\\",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 246,
+      "title": "Ug3DSection.c",
+      "startLine": 1178,
+      "endLine": 1181,
+      "text": "FUNCTION: UserSweepSpineAdd\n ProError UserSweepSpineAdd ( ProSection, ProSelection * );\n PURPOSE: Creates a 3D trajectory for sweep section",
+      "apiTokens": [
+        "proerror",
+        "prosection",
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 247,
+      "title": "Ug3DSection.c",
+      "startLine": 1182,
+      "endLine": 1205,
+      "text": "\\*===============================================================*/\nProError UserSweepSpineAdd (ProSection section_here,\n ProSelection *sketch_refs )\n{\n ProSelection *proj_ents;\n int status, i, num_errors, err_counter, proj_ids[2];\n int ctr_line_id, rt_line_id, lt_line_id,\n top_line_id, btm_line_id;\n int upper_arc_id, lower_arc_id, ent_id[1],\n c_ent_id[2], proj_ent_id[2];\n int ll_dim_id, tl_dim_id, ua_dim_id, la_dim_id,\n cl_dim_id, proj_dim_id[2];\n ProWSecerror sec_errors;\n Pro2dLinedef line;\n Pro2dClinedef c_line;\n Pro2dLinedef *left_linedef, *btm_linedef;\n ProSectionPointType pt_type[1], proj_pt_type[2];\n Pro2dArcdef arc;\n Pro2dPnt place_pnt;\n ProMsg wmsg;\n char msg[PRO_PATH_SIZE];\n double offsets[2];\n Matrix_data matrix_data;",
+      "apiTokens": [
+        "pro2darcdef",
+        "pro2dclinedef",
+        "pro2dlinedef",
+        "pro2dpnt",
+        "pro_path_size",
+        "proerror",
+        "promsg",
+        "prosection",
+        "prosectionpointtype",
+        "proselection",
+        "prowsecerror"
+      ]
+    },
+    {
+      "chunkIndex": 248,
+      "title": "Ug3DSection.c",
+      "startLine": 1206,
+      "endLine": 1207,
+      "text": "int row, column;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 249,
+      "title": "Ug3DSection.c",
+      "startLine": 1208,
+      "endLine": 1209,
+      "text": "/* initializing the matrices */",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 250,
+      "title": "Ug3DSection.c",
+      "startLine": 1210,
+      "endLine": 1218,
+      "text": "for ( row = 0; row < 4; row++ )\n {\n for ( column = 0 ; column < 4; column++ )\n\t{\n matrix_data.sec_trf[row][column] = 0.0;\n matrix_data.sk_mtrx[row][column] = 0.0;\n\t}\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 251,
+      "title": "Ug3DSection.c",
+      "startLine": 1219,
+      "endLine": 1222,
+      "text": "/*---------------------------------------------------------------*\\\n Get the projection entity handles as ProSelection structures.\n \\*---------------------------------------------------------------*/",
+      "apiTokens": [
+        "proselection"
+      ]
+    },
+    {
+      "chunkIndex": 252,
+      "title": "Ug3DSection.c",
+      "startLine": 1223,
+      "endLine": 1226,
+      "text": "status = UserSelectProjectionEntities (&proj_ents);\n ERROR_CHECK (\" UserSelectProjectionEntities\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 253,
+      "title": "Ug3DSection.c",
+      "startLine": 1227,
+      "endLine": 1230,
+      "text": "/*---------------------------------------------------------------*\\\n Project the reference edges onto the section.\n \\*---------------------------------------------------------------*/",
+      "apiTokens": [
+        "project"
+      ]
+    },
+    {
+      "chunkIndex": 254,
+      "title": "Ug3DSection.c",
+      "startLine": 1231,
+      "endLine": 1236,
+      "text": "for (i = 0; i < 2; i++)\n {\n status = ProSelectionVerify ( proj_ents[i] );\n ERROR_CHECK (\" ProSelectionVerify\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionverify"
+      ]
+    },
+    {
+      "chunkIndex": 255,
+      "title": "Ug3DSection.c",
+      "startLine": 1237,
+      "endLine": 1240,
+      "text": "status = ProSectionEntityFromProjection ( section_here, proj_ents[i],\n &proj_ids[i]);\n ERROR_CHECK (\" ProSectionEntityFromProjection\", \"UserSweepSpineAdd\", status );",
+      "apiTokens": [
+        "prosectionentityfromprojection"
+      ]
+    },
+    {
+      "chunkIndex": 256,
+      "title": "Ug3DSection.c",
+      "startLine": 1241,
+      "endLine": 1243,
+      "text": "if (status != PRO_TK_NO_ERROR) return status;\n }",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 257,
+      "title": "Ug3DSection.c",
+      "startLine": 1244,
+      "endLine": 1249,
+      "text": "/*---------------------------------------------------------------*\\\n Create the section coordinate system from the edges. Get the\n transformation matrix between the sketch plane coordinate system\n and the section coordinate system.\n \\*---------------------------------------------------------------*/",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 258,
+      "title": "Ug3DSection.c",
+      "startLine": 1250,
+      "endLine": 1254,
+      "text": "status = ProSectionEntityGet ( section_here, proj_ids[0],\n (Pro2dEntdef**)&btm_linedef);\n ERROR_CHECK (\" ProSectionEntityGet\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 259,
+      "title": "Ug3DSection.c",
+      "startLine": 1255,
+      "endLine": 1261,
+      "text": "for (i = 0; i < 2; i++)\n {\n matrix_data.x_axis[0][i] = btm_linedef->end1[i];\n matrix_data.x_axis[1][i] = btm_linedef->end2[i];\n matrix_data.x_axis[i][2] = 0.0;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 260,
+      "title": "Ug3DSection.c",
+      "startLine": 1262,
+      "endLine": 1266,
+      "text": "status = ProSectionEntityGet ( section_here, proj_ids[1],\n (Pro2dEntdef**)&left_linedef);\n ERROR_CHECK (\" ProSectionEntityGet\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityget"
+      ]
+    },
+    {
+      "chunkIndex": 261,
+      "title": "Ug3DSection.c",
+      "startLine": 1267,
+      "endLine": 1273,
+      "text": "for (i = 0; i < 2; i++)\n {\n matrix_data.y_axis[0][i] = left_linedef->end1[i];\n matrix_data.y_axis[1][i] = left_linedef->end2[i];\n matrix_data.y_axis[i][2] = 0.0;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 262,
+      "title": "Ug3DSection.c",
+      "startLine": 1274,
+      "endLine": 1277,
+      "text": "status = ProSectionLocationGet ( section_here, matrix_data.sk_mtrx);\n ERROR_CHECK (\" ProSectionLocationGet\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosectionlocationget"
+      ]
+    },
+    {
+      "chunkIndex": 263,
+      "title": "Ug3DSection.c",
+      "startLine": 1278,
+      "endLine": 1281,
+      "text": "status = ProSelectionCopy (sketch_refs[0], &(matrix_data.sk_plane));\n ERROR_CHECK (\" ProSelectionCopy\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectioncopy"
+      ]
+    },
+    {
+      "chunkIndex": 264,
+      "title": "Ug3DSection.c",
+      "startLine": 1282,
+      "endLine": 1285,
+      "text": "status = UserCreateTrfMatrix (&matrix_data);\n ERROR_CHECK (\" UserCreateTrfMatrix\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 265,
+      "title": "Ug3DSection.c",
+      "startLine": 1286,
+      "endLine": 1289,
+      "text": "/*---------------------------------------------------------------*\\\n Get the offset values from the projection entities.\n \\*---------------------------------------------------------------*/",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 266,
+      "title": "Ug3DSection.c",
+      "startLine": 1290,
+      "endLine": 1293,
+      "text": "status = UserSelectOffsetDistances (offsets);\n ERROR_CHECK (\" UserSelectOffsetDistances\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 267,
+      "title": "Ug3DSection.c",
+      "startLine": 1294,
+      "endLine": 1296,
+      "text": "ProTKPrintf(\"Offset Distances in main are offset[0] = %f : offset[1] = %f\\n\",\n offsets[0], offsets[1]);",
+      "apiTokens": [
+        "protkprintf"
+      ]
+    },
+    {
+      "chunkIndex": 268,
+      "title": "Ug3DSection.c",
+      "startLine": 1297,
+      "endLine": 1300,
+      "text": "/*---------------------------------------------------------------*\\\n Add the left vertical line.\n \\*---------------------------------------------------------------*/",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 269,
+      "title": "Ug3DSection.c",
+      "startLine": 1301,
+      "endLine": 1302,
+      "text": "line.type = PRO_2D_LINE;",
+      "apiTokens": [
+        "pro_2d_line"
+      ]
+    },
+    {
+      "chunkIndex": 270,
+      "title": "Ug3DSection.c",
+      "startLine": 1303,
+      "endLine": 1307,
+      "text": "line.end1[0] = offsets[1];\n line.end1[1] = offsets[0];\n line.end2[0] = offsets[1];\n line.end2[1] = offsets[0] + 50.0;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 271,
+      "title": "Ug3DSection.c",
+      "startLine": 1308,
+      "endLine": 1310,
+      "text": "ProUtil2DPointTrans (matrix_data.sec_trf, line.end1, line.end1);\n ProUtil2DPointTrans (matrix_data.sec_trf, line.end2, line.end2);",
+      "apiTokens": [
+        "proutil2dpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 272,
+      "title": "Ug3DSection.c",
+      "startLine": 1311,
+      "endLine": 1315,
+      "text": "status = ProSectionEntityAdd ( section_here, (Pro2dEntdef*)&line,\n &lt_line_id);\n ERROR_CHECK (\" ProSectionEntityAdd\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro2dentdef",
+        "pro_tk_no_error",
+        "prosectionentityadd"
+      ]
+    },
+    {
+      "chunkIndex": 273,
+      "title": "Ug3DSection.c",
+      "startLine": 1316,
+      "endLine": 1319,
+      "text": "/*---------------------------------------------------------------*\\\n Solve and regenerate the section.\n \\*---------------------------------------------------------------*/",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 274,
+      "title": "Ug3DSection.c",
+      "startLine": 1320,
+      "endLine": 1322,
+      "text": "status = ProSecerrorAlloc (&sec_errors);\n ERROR_CHECK (\" ProSecerrorAlloc\", \"UserSweepSpineAdd\", status );",
+      "apiTokens": [
+        "prosecerroralloc"
+      ]
+    },
+    {
+      "chunkIndex": 275,
+      "title": "Ug3DSection.c",
+      "startLine": 1323,
+      "endLine": 1326,
+      "text": "status = ProSectionEpsilonSet( section_here, 0.1 );\n ERROR_CHECK (\" ProSectionEpsilonSet\", \"UserSweepSpineAdd\", status );\n if (status != PRO_TK_NO_ERROR) return status;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosectionepsilonset"
+      ]
+    },
+    {
+      "chunkIndex": 276,
+      "title": "Ug3DSection.c",
+      "startLine": 1327,
+      "endLine": 1329,
+      "text": "status = ProSectionAutodim ( section_here, &sec_errors);\n ERROR_CHECK (\" ProSectionAutodim\", \"UserSweepSpineAdd\", status );",
+      "apiTokens": [
+        "prosectionautodim"
+      ]
+    },
+    {
+      "chunkIndex": 277,
+      "title": "Ug3DSection.c",
+      "startLine": 1330,
+      "endLine": 1335,
+      "text": "if (status != PRO_TK_NO_ERROR)\n {\n UserSecerrorPrint ( &sec_errors );\n return status;\n }",
+      "apiTokens": [
+        "pro_tk_no_error"
+      ]
+    },
+    {
+      "chunkIndex": 278,
+      "title": "Ug3DSection.c",
+      "startLine": 1336,
+      "endLine": 1338,
+      "text": "status = ProSectionRegenerate ( section_here, &sec_errors);\n ERROR_CHECK (\" ProSectionRegenerate\", \"UserSweepSpineAdd\", status );",
+      "apiTokens": [
+        "prosectionregenerate"
+      ]
+    },
+    {
+      "chunkIndex": 279,
+      "title": "Ug3DSection.c",
+      "startLine": 1339,
+      "endLine": 1346,
+      "text": "if (status != PRO_TK_NO_ERROR)\n {\n UserSecerrorPrint ( &sec_errors );\n return status;\n }\n status = ProSelectionFree (&(matrix_data.sk_plane));\n ERROR_CHECK (\" ProSelectionFree\", \"UserSweepSpineAdd\", status );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionfree"
+      ]
+    },
+    {
+      "chunkIndex": 280,
+      "title": "Ug3DSection.c",
+      "startLine": 1347,
+      "endLine": 1349,
+      "text": "return (status);\n}",
+      "apiTokens": []
+    }
+  ]
+}

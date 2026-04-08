@@ -1,0 +1,409 @@
+<html>
+<head>
+<title>UgHoleCreate.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+/*---------------------- Pro/Toolkit Includes ------------------------*/
+
+#include &quot;ProToolkit.h&quot;
+<a name="anchor-2"></a>#include &quot;ProFeature.h&quot;
+#include &quot;ProElemId.h&quot;
+#include &quot;ProStdSection.h&quot;
+#include &quot;ProElement.h&quot;
+#include &quot;ProFeatType.h&quot;
+<a name="anchor-3"></a>#include &quot;ProFeatForm.h&quot;
+#include &quot;ProSelection.h&quot;
+#include &quot;ProHole.h&quot;
+
+/*---------------------- MACRO ---------------------------------------*/
+<a name="anchor-4"></a>
+/* UG_HOLE_LOG : Macro to log the calls to functions  
+ inputs : 
+	a - name of the function getting called 
+	b - error return by the function called 
+<a name="anchor-5"></a>*/  
+#define UG_HOLE_LOG( a, b )  ProTKPrintf(&quot; Return value of function %s is %d\n&quot;, a, b ); 
+
+/*---------------------- Function Prototypes -------------------------*/
+
+<a name="anchor-6"></a>
+/*------------------------- External Data ----------------------------*/
+
+/*------------------------- Global Data -----------------------------*/
+
+<a name="anchor-7"></a>
+/*===============================================================*\
+FUNCTION : ProDemoHoleCreate
+PURPOSE  : Demonstrates the creation of a straight linear hole
+\*===============================================================*/
+<a name="anchor-8"></a>
+ProError ProDemoHoleCreate()
+{
+ProError status; 
+
+<a name="anchor-9"></a>	ProElement feat_elemtree; 
+        ProElement elem_feattype;
+        ProElement elem_featform;
+
+        ProElement elem_hle_com;
+<a name="anchor-10"></a>         ProElement elem_hle_type_new;
+         ProElement elem_hle_stan_type;
+
+         ProElement elem_diameter;
+
+<a name="anchor-11"></a>         ProElement elem_hole_std_depth;
+          ProElement elem_hole_depth_to;
+           ProElement elem_hole_depth_to_type;
+           ProElement elem_ext_depth_to_value;
+           ProElement elem_ext_depth_to_ref;
+<a name="anchor-12"></a>          ProElement elem_hole_depth_from;
+           ProElement elem_hole_depth_from_type;
+           ProElement elem_ext_depth_from_value;
+           ProElement elem_ext_depth_from_ref;
+
+<a name="anchor-13"></a>        ProElement elem_hle_placement; 
+         ProElement elem_hle_prim_ref; 
+         ProElement elem_hle_pl_type;
+         ProElement elem_hle_dim_ref1;
+         ProElement elem_hle_dim_dist1;
+<a name="anchor-14"></a>         ProElement elem_hle_dim_ref2;
+         ProElement elem_hle_dim_dist2;
+
+	ProValue value; 
+	ProValueData value_data; 
+<a name="anchor-15"></a>
+	ProSelection *p_selection; 
+	int n_selection; 
+
+	ProFeatureCreateOptions *options = 0;
+<a name="anchor-16"></a>	ProFeature created_feature;
+	ProErrorlist p_errors;
+	ProMdl model; 
+	ProModelitem model_item; 
+	ProSelection model_selection; 
+<a name="anchor-17"></a>	ProReference reference;
+
+/* Start of Element Tree Creation */ 
+
+/* Adding the root element */ 
+<a name="anchor-18"></a>
+	status = ProElementAlloc ( PRO_E_FEATURE_TREE, &amp;feat_elemtree ); 
+
+/* Adding the element for feature type */ 
+
+<a name="anchor-19"></a>	ProTKPrintf(&quot; PRO_E_FEATURE_TYPE \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+        status = ProElementAlloc ( PRO_E_FEATURE_TYPE, &amp;elem_feattype );
+        UG_HOLE_LOG (&quot; ProElementAlloc &quot;, status);
+
+<a name="anchor-20"></a>		status = ProElementIntegerSet ( elem_feattype, PRO_FEAT_HOLE);
+		UG_HOLE_LOG (&quot; ProElementIntegerSet &quot;, status ); 
+
+		status = ProElemtreeElementAdd ( feat_elemtree, NULL, elem_feattype );
+        UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+<a name="anchor-21"></a>
+/* Adding the element for feature form */ 
+
+	ProTKPrintf(&quot; PRO_E_FEATURE_FORM \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+<a name="anchor-22"></a>
+	status = ProElementAlloc ( PRO_E_FEATURE_FORM , &amp;elem_featform ); 
+
+		status = ProElementIntegerSet ( elem_featform, PRO_HLE_TYPE_STRAIGHT);
+		UG_HOLE_LOG (&quot; ProElementIntegerSet &quot;, status ); 
+<a name="anchor-23"></a>
+		status = ProElemtreeElementAdd ( feat_elemtree, NULL, elem_featform );
+        UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+
+
+<a name="anchor-24"></a>/* Adding the common element for hole information  */ 
+
+	ProTKPrintf(&quot; PRO_E_HLE_COM \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+
+<a name="anchor-25"></a>	status = ProElementAlloc ( PRO_E_HLE_COM, &amp;elem_hle_com );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HLE_COM&quot;, status);
+
+	status = ProElemtreeElementAdd ( feat_elemtree, NULL, elem_hle_com );
+	
+<a name="anchor-26"></a>	UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+
+
+/* Adding the element for hole type : Straight, Standard, Sketched */ 
+
+<a name="anchor-27"></a>	ProTKPrintf(&quot; PRO_E_HLE_TYPE_NEW \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+
+	status = ProElementAlloc ( PRO_E_HLE_TYPE_NEW, &amp;elem_hle_type_new );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HLE_TYPE_NEW &quot;, status);
+<a name="anchor-28"></a>
+	status = ProElementIntegerSet ( elem_hle_type_new, PRO_HLE_NEW_TYPE_STRAIGHT);
+	UG_HOLE_LOG (&quot; ProElementIntegerSet &quot;, status ); 
+
+	status = ProElemtreeElementAdd ( elem_hle_com, NULL, elem_hle_type_new );
+<a name="anchor-29"></a>    UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+
+/* Specifying the Diameter of the Hole */ 
+
+	ProTKPrintf(&quot; PRO_E_DIAMETER \n&quot;);
+<a name="anchor-30"></a>	ProTKPrintf(&quot; ****************** \n&quot;);
+
+	status = ProElementAlloc ( PRO_E_DIAMETER, &amp;elem_diameter );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_DIAMETER &quot;, status);
+
+<a name="anchor-31"></a>	status = ProElementDoubleSet ( elem_diameter, (double) 100.0);
+	UG_HOLE_LOG (&quot; ProElementDoubleSet &quot;, status ); 
+
+	status = ProElemtreeElementAdd ( elem_hle_com, NULL, elem_diameter );
+    UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+<a name="anchor-32"></a>
+/* Adding an element for the Standard Depth 
+
+          |--PRO_E_HOLE_STD_DEPTH
+          |    |--PRO_E_HOLE_DEPTH_TO
+<a name="anchor-33"></a>          |    |    |--PRO_E_HOLE_DEPTH_TO_TYPE
+          |    |    |--PRO_E_EXT_DEPTH_TO_VALUE
+          |    |    |--PRO_E_EXT_DEPTH_TO_REF
+          |    |--PRO_E_HOLE_DEPTH_FROM
+          |         |--PRO_E_HOLE_DEPTH_FROM_TYPE
+<a name="anchor-34"></a>          |         |--PRO_E_EXT_DEPTH_FROM_VALUE
+          |         |--PRO_E_EXT_DEPTH_FROM_REF
+
+*/ 
+
+<a name="anchor-35"></a>	ProTKPrintf(&quot; PRO_E_HOLE_STD_DEPTH \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+
+	status = ProElementAlloc ( PRO_E_HOLE_STD_DEPTH, &amp;elem_hole_std_depth );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HOLE_STD_DEPTH &quot;, status);
+<a name="anchor-36"></a>
+	status = ProElemtreeElementAdd ( elem_hle_com, NULL, elem_hole_std_depth );
+	UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+
+	ProTKPrintf(&quot; PRO_E_HOLE_DEPTH_TO \n&quot;, status);
+<a name="anchor-37"></a>	ProTKPrintf(&quot; ****************** \n&quot;);
+
+	status = ProElementAlloc ( PRO_E_HOLE_DEPTH_TO, &amp;elem_hole_depth_to );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HOLE_DEPTH_TO &quot;, status);
+
+<a name="anchor-38"></a>	status = ProElemtreeElementAdd ( elem_hole_std_depth, NULL, elem_hole_depth_to );
+	UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+
+
+	ProTKPrintf(&quot; PRO_E_HOLE_DEPTH_TO_TYPE \n&quot;);
+<a name="anchor-39"></a>	ProTKPrintf(&quot; ****************** \n&quot;);
+
+	status = ProElementAlloc ( PRO_E_HOLE_DEPTH_TO_TYPE, &amp;elem_hole_depth_to_type );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HOLE_DEPTH_TO_TYPE &quot;, status);
+
+<a name="anchor-40"></a>	status = ProElementIntegerSet ( elem_hole_depth_to_type, PRO_HLE_STRGHT_THRU_ALL_DEPTH);
+	UG_HOLE_LOG (&quot; ProElementIntegerSet &quot;, status ); 
+
+	status = ProElemtreeElementAdd ( elem_hole_depth_to, NULL, elem_hole_depth_to_type );
+    UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+<a name="anchor-41"></a>
+
+	ProTKPrintf(&quot; PRO_E_HOLE_DEPTH_FROM \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+
+<a name="anchor-42"></a>	status = ProElementAlloc ( PRO_E_HOLE_DEPTH_FROM, &amp;elem_hole_depth_from );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HOLE_DEPTH_FROM &quot;, status);
+
+	status = ProElemtreeElementAdd ( elem_hole_std_depth, NULL, elem_hole_depth_from );
+	UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+<a name="anchor-43"></a>
+
+	ProTKPrintf(&quot; PRO_E_HOLE_DEPTH_FROM_TYPE \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+
+<a name="anchor-44"></a>	status = ProElementAlloc ( PRO_E_HOLE_DEPTH_FROM_TYPE, &amp;elem_hole_depth_from_type );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HOLE_DEPTH_FROM_TYPE &quot;, status);
+
+	status = ProElementIntegerSet ( elem_hole_depth_from_type, PRO_HLE_STRGHT_NONE_DEPTH);
+	UG_HOLE_LOG (&quot; ProElementIntegerSet &quot;, status ); 
+<a name="anchor-45"></a>
+	status = ProElemtreeElementAdd ( elem_hole_depth_from, NULL, elem_hole_depth_from_type );
+    UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+
+
+<a name="anchor-46"></a>/* Adding elements related with the placement details 
+
+     |--PRO_E_HLE_PLACEMENT
+     |    |--PRO_E_HLE_PRIM_REF
+     |    |--PRO_E_HLE_PL_TYPE
+<a name="anchor-47"></a>     |    |--PRO_E_HLE_DIM_REF1
+     |    |--PRO_E_HLE_DIM_DIST1
+     |    |--PRO_E_HLE_DIM_REF2
+     |    |--PRO_E_HLE_DIM_DIST2
+	
+<a name="anchor-48"></a>*/ 
+
+        ProTKPrintf(&quot; PRO_E_HLE_PLACEMENT \n&quot;);
+        ProTKPrintf(&quot; ****************** \n&quot;);
+
+<a name="anchor-49"></a>        status = ProElementAlloc ( PRO_E_HLE_PLACEMENT, &amp;elem_hle_placement );
+        UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HLE_PLACEMENT&quot;, status);
+
+        status = ProElemtreeElementAdd ( feat_elemtree, NULL, elem_hle_placement );
+        UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+<a name="anchor-50"></a>
+
+	ProTKPrintf(&quot; PRO_E_HLE_PRIM_REF \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+
+<a name="anchor-51"></a>	status = ProElementAlloc ( PRO_E_HLE_PRIM_REF, &amp;elem_hle_prim_ref );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HLE_PRIM_REF &quot;, status);
+
+	ProTKPrintf(&quot;Select a surface for Hole Placement \n&quot;);
+	status = ProSelect ( &quot;datum,surface&quot;, 1, NULL, NULL, NULL, NULL,
+<a name="anchor-52"></a>			     &amp;p_selection, &amp;n_selection);
+	if ( n_selection &lt;= 0 ) return (0);
+	UG_HOLE_LOG (&quot; ProSelect &quot;, status);
+
+	status = ProSelectionToReference( p_selection[0], &amp;reference );
+<a name="anchor-53"></a>    UG_HOLE_LOG (&quot; ProSelectionToReference &quot;, status);
+
+	status = ProElementReferenceSet( elem_hle_prim_ref, reference );
+     UG_HOLE_LOG(&quot;ProElementReferenceSet&quot;, status );
+
+<a name="anchor-54"></a>	status = ProElemtreeElementAdd( elem_hle_placement, NULL, elem_hle_prim_ref );
+	UG_HOLE_LOG( &quot;ProElemtreeElementAdd&quot;, status );
+
+	ProTKPrintf(&quot; PRO_E_HLE_PL_TYPE \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+<a name="anchor-55"></a>
+	status = ProElementAlloc ( PRO_E_HLE_PL_TYPE, &amp;elem_hle_pl_type );
+
+	status = ProElementIntegerSet ( elem_hle_pl_type, PRO_HLE_PL_TYPE_LIN);
+	UG_HOLE_LOG (&quot; ProElementIntegerSet &quot;, status ); 
+<a name="anchor-56"></a>
+	status = ProElemtreeElementAdd ( elem_hle_placement, NULL, elem_hle_pl_type );
+    UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+
+	ProTKPrintf(&quot; PRO_E_HLE_DIM_REF1 \n&quot;);
+<a name="anchor-57"></a>	ProTKPrintf(&quot; ****************** \n&quot;);
+
+	status = ProElementAlloc ( PRO_E_HLE_DIM_REF1, &amp;elem_hle_dim_ref1 );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HLE_DIM_REF1 &quot;, status);
+
+<a name="anchor-58"></a>	ProTKPrintf(&quot;Select a 1st Reference for Hole Placement \n&quot;);
+	status = ProSelect ( &quot;datum,surface,edge&quot;, 1, NULL, NULL, NULL, NULL,
+			     &amp;p_selection, &amp;n_selection);
+	if ( n_selection &lt;= 0 ) return (0);
+	UG_HOLE_LOG (&quot; ProSelect &quot;, status);
+<a name="anchor-59"></a>
+	status = ProSelectionToReference( p_selection[0], &amp;reference );
+    UG_HOLE_LOG (&quot; ProSelectionToReference &quot;, status);
+
+	status = ProElementReferenceSet( elem_hle_dim_ref1, reference );
+<a name="anchor-60"></a>     UG_HOLE_LOG(&quot;ProElementReferenceSet&quot;, status );
+
+	status = ProElemtreeElementAdd( elem_hle_placement, NULL, elem_hle_dim_ref1 );
+	UG_HOLE_LOG( &quot;ProElemtreeElementAdd&quot;, status );
+
+<a name="anchor-61"></a>	ProTKPrintf(&quot; PRO_E_HLE_DIM_DIST1 \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+
+	status = ProElementAlloc ( PRO_E_HLE_DIM_DIST1, &amp;elem_hle_dim_dist1 );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HLE_DIM_DIST1 &quot;, status);
+<a name="anchor-62"></a>
+	status = ProElementDoubleSet ( elem_hle_dim_dist1, (double) 100.0);
+	UG_HOLE_LOG (&quot; ProElementDoubleSet &quot;, status ); 
+
+	status = ProElemtreeElementAdd ( elem_hle_placement, NULL, elem_hle_dim_dist1 );
+<a name="anchor-63"></a>    UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+
+	ProTKPrintf(&quot; PRO_E_HLE_DIM_REF2 \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+
+<a name="anchor-64"></a>	status = ProElementAlloc ( PRO_E_HLE_DIM_REF2, &amp;elem_hle_dim_ref2 );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HLE_DIM_REF2 &quot;, status);
+
+	ProTKPrintf(&quot;Select a 2st Reference for Hole Placement \n&quot;);
+	status = ProSelect ( &quot;datum,surface,edge&quot;, 1, NULL, NULL, NULL, NULL,
+<a name="anchor-65"></a>			     &amp;p_selection, &amp;n_selection);
+	if ( n_selection &lt;= 0 ) return (0);
+	UG_HOLE_LOG (&quot; ProSelect &quot;, status);
+
+	status = ProSelectionToReference( p_selection[0], &amp;reference );
+<a name="anchor-66"></a>    UG_HOLE_LOG (&quot; ProSelectionToReference &quot;, status);
+
+	status = ProElementReferenceSet( elem_hle_dim_ref2, reference );
+    UG_HOLE_LOG(&quot;ProElementReferenceSet&quot;, status );
+
+<a name="anchor-67"></a>	status = ProElemtreeElementAdd( elem_hle_placement, NULL, elem_hle_dim_ref2 );
+	UG_HOLE_LOG( &quot;ProElemtreeElementAdd&quot;, status );
+
+	ProTKPrintf(&quot; PRO_E_HLE_DIM_DIST2 \n&quot;);
+	ProTKPrintf(&quot; ****************** \n&quot;);
+<a name="anchor-68"></a>
+	status = ProElementAlloc ( PRO_E_HLE_DIM_DIST2, &amp;elem_hle_dim_dist2 );
+	UG_HOLE_LOG (&quot; ProElementAlloc PRO_E_HLE_DIM_DIST2 &quot;, status);
+
+	status = ProElementDoubleSet ( elem_hle_dim_dist2, (double) 200.0);
+<a name="anchor-69"></a>	UG_HOLE_LOG (&quot; ProElementDoubleSet &quot;, status ); 
+
+	status = ProElemtreeElementAdd ( elem_hle_placement, NULL, elem_hle_dim_dist2 );
+    UG_HOLE_LOG (&quot; ProElemtreeElementAdd &quot;, status);
+/* End of Element Tree Creation */ 
+<a name="anchor-70"></a>
+
+/* Start of Feature Creation */ 
+
+	status = ProMdlCurrentGet ( &amp;model ); 
+<a name="anchor-71"></a>	UG_HOLE_LOG (&quot; ProMdlCurrentGet &quot;, status);
+
+	status = ProMdlToModelitem( model, &amp;model_item );
+	UG_HOLE_LOG (&quot; ProMdlToModelitem &quot;, status);
+
+<a name="anchor-72"></a>	status = ProSelectionAlloc( NULL, &amp;model_item, &amp;model_selection );
+	UG_HOLE_LOG (&quot; ProSelectionAlloc &quot;, status);
+
+	status = ProArrayAlloc(1,sizeof(ProFeatureCreateOptions),
+		1, (ProArray*)&amp;options);
+<a name="anchor-73"></a>
+	options[0]= PRO_FEAT_CR_DEFINE_MISS_ELEMS;
+
+	status = ProFeatureWithoptionsCreate ( model_selection, feat_elemtree,
+		options, PRO_REGEN_NO_FLAGS, &amp;created_feature, &amp;p_errors );
+<a name="anchor-74"></a>
+	UG_HOLE_LOG (&quot; ProFeatureWithoptionsCreate &quot;, status);
+
+	status = ProArrayFree((ProArray*)&amp;options);
+
+<a name="anchor-75"></a>/* End of Feature Creation */ 
+		
+
+/* Freeing the resources */ 
+
+<a name="anchor-76"></a>	status = ProElementFree( &amp;feat_elemtree ); 
+	UG_HOLE_LOG (&quot; ProElementFree &quot;, status);
+
+	status = ProSelectionFree( &amp;model_selection ); 
+	UG_HOLE_LOG (&quot; ProSelectionFree &quot;, status);
+<a name="anchor-77"></a>
+/* End of Freeing */ 
+	
+        return ( status );
+}
+<a name="anchor-78"></a>
+/*===============================================================*\
+FUNCTION : UserElemtreeElementAdd
+PURPOSE  : Adding an element to the parent element / tree 
+input   : parent_element, child_element, value_data 
+<a name="anchor-79"></a>output  : none 
+returns : 
+	PRO_TK_NO_ERROR - Successfully added the element 
+	PRO_TK_GENERAL_ERROR - Failed to add the element 
+	any other return as returned by ProElemtreeElementAdd()
+<a name="anchor-80"></a>\*===============================================================*/
+</pre>
+</body>
+</html>

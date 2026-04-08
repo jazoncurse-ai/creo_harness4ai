@@ -1,0 +1,145 @@
+<html>
+<head>
+<title>PTUDFExUDFLibraryEdit.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+
+#include &lt;ProToolkit.h>
+#include &lt;ProFeature.h>
+<a name="anchor-2"></a>#include &lt;ProAnnotationElem.h>
+#include &lt;ProAnnotationFeat.h>
+#include &lt;ProWindows.h>
+#include &lt;ProUtil.h>
+
+<a name="anchor-3"></a>#include &lt;PTUDFExamples.h>
+#include &lt;PTApplsUnicodeUtils.h>
+
+static ProBoolean append_to_file;
+
+<a name="anchor-4"></a>/*====================================================================*\
+FUNCTION: PTUDFExAEParamsWrite
+PURPOSE:  Write AE params to a file.
+\*====================================================================*/
+static ProError PTUDFExAEParamsWrite (ProAnnotationElem* elem,
+<a name="anchor-5"></a>			       PTUDFExParamInfoFormat format,
+			       wchar_t* file_name)
+{
+  status = PTUDFExParamInfoWrite (elem, format, file_name, append_to_file,
+				  NULL, NULL);
+<a name="anchor-6"></a>
+  append_to_file = PRO_B_TRUE;
+
+  return (PRO_TK_NO_ERROR);
+}
+<a name="anchor-7"></a>
+/*====================================================================*\
+FUNCTION: PTUDFExAEParamsWriteTxt
+PURPOSE:  Write AE params to a file using text based format.
+\*====================================================================*/
+<a name="anchor-8"></a>ProError PTUDFExAEParamsWriteTxt (ProAnnotationElem* elem,
+				  ProError filter_status,
+				  ProAppData app_data)
+{
+  wchar_t* filename = (wchar_t*) app_data;
+<a name="anchor-9"></a>
+  status = PTUDFExAEParamsWrite (elem, PT_UDF_EX_PARAM_INFO_TEXT, filename);
+
+ /* Write constraints on the AE parameters */
+  PTUDFExAEConstraintsWrite (elem, filename, PRO_B_TRUE);
+<a name="anchor-10"></a>
+  return (status);
+}
+
+/*====================================================================*\
+<a name="anchor-11"></a>FUNCTION: PTUDFExAEParamsWriteCSV
+PURPOSE:  Write AE params to a file using CSV based format.
+\*====================================================================*/
+ProError PTUDFExAEParamsWriteCSV (ProAnnotationElem* elem,
+				  ProError filter_status,
+<a name="anchor-12"></a>				  ProAppData app_data)
+{
+  wchar_t* filename = (wchar_t*) app_data;
+
+  return (PTUDFExAEParamsWrite (elem, PT_UDF_EX_PARAM_INFO_CSV, filename));
+<a name="anchor-13"></a>}
+
+/*====================================================================*\
+FUNCTION: PTUDFExPostLibraryEditAction
+PURPOSE:  Notification function to write AE param info when a .gph file is
+<a name="anchor-14"></a>	      created or modified.
+\*====================================================================*/
+ProError PTUDFExPostLibraryEditAction(ProName name, ProFeature* features)
+{
+  ProFileName file_name;
+<a name="anchor-15"></a>  ProFileName csv_file_name;
+  int num_feats;
+  ProPath dir_path, path;
+  int window_id;
+  int i;
+<a name="anchor-16"></a>
+  ProWstringCopy (name, file_name, PRO_VALUE_UNUSED);
+  ProWstringCopy (name, csv_file_name, PRO_VALUE_UNUSED);
+
+  ProWstringConcatenate (L&quot;.txt&quot;, file_name, PRO_VALUE_UNUSED);
+<a name="anchor-17"></a>  ProWstringConcatenate (L&quot;.csv&quot;, csv_file_name, PRO_VALUE_UNUSED);
+
+/*----------------------------------------------------------------------*\
+	Features would be NULL if the .gph file is Standalone and being 
+	modified without its reference model in session.
+<a name="anchor-18"></a>\*----------------------------------------------------------------------*/
+  if (features != NULL)
+    {
+      status = ProArraySizeGet (features, &amp;num_feats);
+      PT_TEST_LOG_SUCC (&quot;ProArraySizeGet()&quot;);
+<a name="anchor-19"></a>
+      append_to_file = PRO_B_FALSE;
+      for (i = 0; i &lt; num_feats; i++)
+		{
+		status = ProFeatureAnnotationelemsVisit (&amp;features [i], 
+<a name="anchor-20"></a>						   PTUDFExAEParamsWriteTxt,
+						   NULL,	
+						   file_name);
+		}	
+
+<a name="anchor-21"></a>      append_to_file = PRO_B_FALSE;
+      for (i = 0; i &lt; num_feats; i++)
+		{
+	  status = ProFeatureAnnotationelemsVisit (&amp;features [i], 
+						   PTUDFExAEParamsWriteCSV,
+<a name="anchor-22"></a>						   NULL,	
+						   csv_file_name);
+		}
+    }
+
+<a name="anchor-23"></a>  if (show_ui)
+    {
+/*----------------------------------------------------------------------*\
+	Show the text results in the browser window for review.
+\*----------------------------------------------------------------------*/
+<a name="anchor-24"></a>      ProDirectoryCurrentGet (dir_path);
+      
+      ProStringToWstring (path, &quot;file://&quot;);
+      
+      ProWstringConcatenate (dir_path, path, 
+<a name="anchor-25"></a>			     PRO_VALUE_UNUSED);
+      
+      ProWstringConcatenate (file_name, path, PRO_VALUE_UNUSED);
+      
+      ProWindowCurrentGet (&amp;window_id);
+<a name="anchor-26"></a>      
+      ProWindowURLShow(window_id, path);
+      PT_TEST_LOG_SUCC (&quot;ProWindowURLShow()&quot;);
+    }
+  
+<a name="anchor-27"></a>  return (PRO_TK_NO_ERROR);
+}
+</pre>
+</body>
+</html>

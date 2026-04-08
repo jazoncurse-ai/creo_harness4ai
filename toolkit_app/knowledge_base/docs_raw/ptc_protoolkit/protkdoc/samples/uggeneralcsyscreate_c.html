@@ -1,0 +1,486 @@
+<html>
+<head>
+<title>UgGeneralCsysCreate.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+/*---------------------- Pro/Toolkit Includes ------------------------*/
+#include &quot;ProToolkit.h&quot;
+#include &quot;ProFeature.h&quot;
+<a name="anchor-2"></a>#include &quot;ProElemId.h&quot;
+#include &quot;ProExtrude.h&quot;
+#include &quot;ProModFeat.h&quot;
+#include &quot;ProStdSection.h&quot;
+#include &quot;ProElement.h&quot;
+<a name="anchor-3"></a>#include &quot;ProElempath.h&quot;
+#include &quot;ProFeatType.h&quot;
+#include &quot;ProFeatForm.h&quot;
+#include &quot;ProSelection.h&quot;
+#include &quot;ProSection.h&quot;
+<a name="anchor-4"></a>
+#include &quot;ProDtmCsys.h&quot;
+#include &lt;ProSolid.h>
+
+#define C_LOG(a) ProTKPrintf (&quot;Status for %s is = %d\n&quot;, a, status ); \
+<a name="anchor-5"></a>	ERROR_CHECK( a, &quot;UgSktExtrusionCreate.c&quot;, status );
+
+#define C_PRINT(a) ProTKPrintf ( &quot;%s\n&quot;, a);
+
+static ProFileName message_file; 
+<a name="anchor-6"></a>
+/*---------------------- Function Prototypes -------------------------*/
+ProError ProDemoGeneralCsysCreate();
+
+/*------------------------- External Data ----------------------------*/
+<a name="anchor-7"></a>ProError ProDemoSectCreate();
+
+/*------------------------- Global Data -----------------------------*/
+
+/*===============================================================*\
+<a name="anchor-8"></a>FUNCTION : ProDemoGeneralCsysCreate
+PURPOSE  : Demonstrates the creation of the extruded protrusion
+           base feature.
+\*===============================================================*/
+ProError ProDemoGeneralCsysCreate()
+<a name="anchor-9"></a>{
+  ProReference REPDEP_ref1;
+  ProErrorlist            errors;
+  ProMdl                  model;
+  ProModelitem            model_item;
+<a name="anchor-10"></a>  ProSelection            model_sel;
+  ProFeature              feature;
+  ProFeatureCreateOptions *opts = 0;
+  ProAsmcomppath          *p_comp_path = NULL;
+  ProValue                value;
+<a name="anchor-11"></a>  char                    name[PRO_NAME_SIZE];
+  ProError		  status;
+  
+  ProElement pro_e_feature_tree;
+  ProElement pro_e_feature_type;
+<a name="anchor-12"></a>  ProElement pro_e_std_feature_name;
+  ProElement pro_e_csys_origin_constrs;
+  ProElement pro_e_csys_origin_constr;
+  ProElement pro_e_csys_origin_constr_ref;
+  ProElement pro_e_csys_offset_type;
+<a name="anchor-13"></a>  ProElement pro_e_csys_orientmoves;
+  ProElement pro_e_csys_orientmove;
+  ProElement pro_e_csys_orientmove_move_type;
+  ProElement pro_e_csys_orientmove_move_val;
+  ProElement pro_e_csys_orient_by_method;
+<a name="anchor-14"></a>  
+  ProName 	wide_string;
+  ProValueData 	value_data;
+  ProSelection * p_select;
+  int 		n_select;
+<a name="anchor-15"></a>  ProBoolean 	is_interactive = PRO_B_TRUE;
+  
+  ProStringToWstring ( message_file, &quot;utilities.txt&quot; ); 
+  
+  /*---------------------------------------------------------------*\
+<a name="anchor-16"></a>    Populating root element PRO_E_FEATURE_TREE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_FEATURE_TREE *** &quot; );
+  status = ProElementAlloc ( PRO_E_FEATURE_TREE, &amp;pro_e_feature_tree ); 
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-17"></a>  
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_FEATURE_TYPE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_FEATURE_TYPE *** &quot; );
+<a name="anchor-18"></a>  status = ProElementAlloc ( PRO_E_FEATURE_TYPE, &amp;pro_e_feature_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet(pro_e_feature_type,PRO_FEAT_CSYS);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+<a name="anchor-19"></a>		pro_e_feature_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_STD_FEATURE_NAME
+<a name="anchor-20"></a>  \*---------------------------------------------------------------*/
+  
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_FEATURE_NAME *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_FEATURE_NAME, 
+		&amp;pro_e_std_feature_name ); 
+<a name="anchor-21"></a>  C_LOG( &quot; ProElementAlloc &quot; );
+  ProStringToWstring ( wide_string, &quot;MY_CS0&quot; );
+  status = ProElementWstringSet(pro_e_std_feature_name,wide_string);
+  C_LOG( &quot; ProElementWstringSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+<a name="anchor-22"></a>		pro_e_std_feature_name );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIGIN_CONSTRS
+<a name="anchor-23"></a>  \*---------------------------------------------------------------*/
+
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIGIN_CONSTRS *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIGIN_CONSTRS, 
+		&amp;pro_e_csys_origin_constrs );
+<a name="anchor-24"></a>  C_LOG( &quot; ProElementAlloc&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+		pro_e_csys_origin_constrs  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+<a name="anchor-25"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIGIN_CONSTR
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIGIN_CONSTR *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIGIN_CONSTR, 
+<a name="anchor-26"></a>		&amp;pro_e_csys_origin_constr );
+  C_LOG( &quot; ProElementAlloc&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_origin_constrs, NULL, 
+		pro_e_csys_origin_constr  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-27"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIGIN_CONSTR_REF
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIGIN_CONSTR_REF *** &quot; );
+<a name="anchor-28"></a>  status = ProMessageDisplay ( message_file, &quot;Select a reference CSYS&quot;);
+  C_LOG( &quot; ProMessageDisplay&quot; );
+  ProTKPrintf ( &quot;Please select csys_ID_25 type of Modelitem\n&quot;);
+  status = ProSelect ( &quot;csys&quot;, 1, NULL, NULL, NULL, NULL, 
+		&amp;p_select, &amp;n_select );
+<a name="anchor-29"></a>  C_LOG( &quot; ProSelect&quot; );
+  if ( n_select &lt;= 0 ) return -1; 
+  status = ProElementAlloc ( PRO_E_CSYS_ORIGIN_CONSTR_REF, 
+		&amp;pro_e_csys_origin_constr_ref );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-30"></a>  status = ProSelectionToReference( p_select[0],&amp;REPDEP_ref1 );
+  status = ProElementReferenceSet(pro_e_csys_origin_constr_ref,REPDEP_ref1);
+  C_LOG( &quot; ProElementReferenceSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_origin_constr, NULL, 
+		pro_e_csys_origin_constr_ref );
+<a name="anchor-31"></a>  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_OFFSET_TYPE
+  \*---------------------------------------------------------------*/
+<a name="anchor-32"></a>  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_OFFSET_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_OFFSET_TYPE, 
+		&amp;pro_e_csys_offset_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet(pro_e_csys_offset_type,PRO_CSYS_OFFSET_CARTESIAN);
+<a name="anchor-33"></a>  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+		pro_e_csys_offset_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+<a name="anchor-34"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVES *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVES, 
+<a name="anchor-35"></a>		&amp;pro_e_csys_orientmoves );
+  C_LOG( &quot; ProElementAlloc&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+		pro_e_csys_orientmoves  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-36"></a>  
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+  \*---------------------------------------------------------------*/
+<a name="anchor-37"></a>  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE, 
+		&amp;pro_e_csys_orientmove );
+  C_LOG( &quot; ProElementAlloc&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmoves, NULL, 
+<a name="anchor-38"></a>		pro_e_csys_orientmove  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+<a name="anchor-39"></a>			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE, 
+<a name="anchor-40"></a>		&amp;pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet(pro_e_csys_orientmove_move_type,PRO_CSYS_ORIENTMOVE_MOVE_OPT_ROT_X);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+<a name="anchor-41"></a>		pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+<a name="anchor-42"></a>			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_VAL
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_VAL *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_VAL, 
+<a name="anchor-43"></a>		&amp;pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementDecimalsSet( pro_e_csys_orientmove_move_val,4 );
+  status = ProElementDoubleSet(pro_e_csys_orientmove_move_val,0.000000);
+  C_LOG( &quot; ProElementDoubleSet&quot; );
+<a name="anchor-44"></a>  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+<a name="anchor-45"></a>    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE, 
+<a name="anchor-46"></a>		&amp;pro_e_csys_orientmove );
+  C_LOG( &quot; ProElementAlloc&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmoves, NULL, 
+		pro_e_csys_orientmove  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-47"></a>  
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE
+<a name="anchor-48"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE, 
+		&amp;pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-49"></a>  status = ProElementIntegerSet(pro_e_csys_orientmove_move_type,PRO_CSYS_ORIENTMOVE_MOVE_OPT_ROT_Y);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-50"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_VAL
+<a name="anchor-51"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_VAL *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_VAL, 
+		&amp;pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-52"></a>  status = ProElementDecimalsSet( pro_e_csys_orientmove_move_val,4 );
+  status = ProElementDoubleSet(pro_e_csys_orientmove_move_val,-90.000000);
+  C_LOG( &quot; ProElementDoubleSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_val );
+<a name="anchor-53"></a>  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+<a name="anchor-54"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE, 
+		&amp;pro_e_csys_orientmove );
+  C_LOG( &quot; ProElementAlloc&quot; );
+<a name="anchor-55"></a>  status = ProElemtreeElementAdd ( pro_e_csys_orientmoves, NULL, 
+		pro_e_csys_orientmove  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+<a name="anchor-56"></a>    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE *** &quot; );
+<a name="anchor-57"></a>  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE, 
+		&amp;pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet(pro_e_csys_orientmove_move_type,PRO_CSYS_ORIENTMOVE_MOVE_OPT_ROT_Z);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+<a name="anchor-58"></a>  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+<a name="anchor-59"></a>    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_VAL
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_VAL *** &quot; );
+<a name="anchor-60"></a>  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_VAL, 
+		&amp;pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementDecimalsSet( pro_e_csys_orientmove_move_val,4 );
+  status = ProElementDoubleSet(pro_e_csys_orientmove_move_val,0.000000);
+<a name="anchor-61"></a>  C_LOG( &quot; ProElementDoubleSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+<a name="anchor-62"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE *** &quot; );
+<a name="anchor-63"></a>  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE, &amp;pro_e_csys_orientmove );
+  C_LOG( &quot; ProElementAlloc&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmoves, NULL, 
+		pro_e_csys_orientmove  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-64"></a>  
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE
+<a name="anchor-65"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE, 
+		&amp;pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-66"></a>  status = ProElementIntegerSet(pro_e_csys_orientmove_move_type,PRO_CSYS_ORIENTMOVE_MOVE_OPT_TRAN_X);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-67"></a>  
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_VAL
+<a name="anchor-68"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_VAL *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_VAL, 	
+		&amp;pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-69"></a>  status = ProElementDecimalsSet( pro_e_csys_orientmove_move_val,4 );
+  status = ProElementDoubleSet(pro_e_csys_orientmove_move_val,100.000000);
+  C_LOG( &quot; ProElementDoubleSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_val );
+<a name="anchor-70"></a>  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+<a name="anchor-71"></a>			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_VAL
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE, &amp;pro_e_csys_orientmove );
+  C_LOG( &quot; ProElementAlloc&quot; );
+<a name="anchor-72"></a>  status = ProElemtreeElementAdd ( pro_e_csys_orientmoves, NULL, 
+		pro_e_csys_orientmove  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+<a name="anchor-73"></a>    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE *** &quot; );
+<a name="anchor-74"></a>  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE, 
+		&amp;pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet(pro_e_csys_orientmove_move_type,PRO_CSYS_ORIENTMOVE_MOVE_OPT_TRAN_Y);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+<a name="anchor-75"></a>  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+  /*---------------------------------------------------------------*\
+<a name="anchor-76"></a>    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_VAL
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_VAL *** &quot; );
+<a name="anchor-77"></a>  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_VAL, 
+		&amp;pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementDecimalsSet( pro_e_csys_orientmove_move_val,4 );
+  status = ProElementDoubleSet(pro_e_csys_orientmove_move_val,200.000000);
+<a name="anchor-78"></a>  C_LOG( &quot; ProElementDoubleSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+<a name="anchor-79"></a>  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE *** &quot; );
+<a name="anchor-80"></a>  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE, &amp;pro_e_csys_orientmove );
+  C_LOG( &quot; ProElementAlloc&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmoves, NULL, 
+		pro_e_csys_orientmove  );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-81"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE
+<a name="anchor-82"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_TYPE, 
+		&amp;pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-83"></a>  status = ProElementIntegerSet(pro_e_csys_orientmove_move_type,PRO_CSYS_ORIENTMOVE_MOVE_OPT_TRAN_Z);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+<a name="anchor-84"></a>
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENTMOVES
+			-> PRO_E_CSYS_ORIENTMOVE
+			   -> PRO_E_CSYS_ORIENTMOVE_MOVE_VAL
+<a name="anchor-85"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_CSYS_ORIENTMOVE_MOVE_VAL *** &quot; );
+  status = ProElementAlloc ( PRO_E_CSYS_ORIENTMOVE_MOVE_VAL, 
+		&amp;pro_e_csys_orientmove_move_val );
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-86"></a>  status = ProElementDecimalsSet( pro_e_csys_orientmove_move_val,4 );
+  status = ProElementDoubleSet(pro_e_csys_orientmove_move_val,300.000000);
+  C_LOG( &quot; ProElementDoubleSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_csys_orientmove, NULL, 
+		pro_e_csys_orientmove_move_val );
+<a name="anchor-87"></a>  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating  element PRO_E_CSYS_ORIENT_BY_METHOD
+  \*---------------------------------------------------------------*/
+<a name="anchor-88"></a>  status = ProElementAlloc ( PRO_E_CSYS_ORIENT_BY_METHOD, 
+                &amp;pro_e_csys_orient_by_method );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet(pro_e_csys_orient_by_method,PRO_CSYS_ORIENT_BY_SEL_CSYS_AXES);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+<a name="anchor-89"></a>  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+                pro_e_csys_orient_by_method );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-90"></a>    Creating the feature in the current model.
+  \*---------------------------------------------------------------*/
+  status = ProMdlCurrentGet (&amp;model);
+  if ( status != PRO_TK_NO_ERROR ) return ( status );
+  status = ProMdlToModelitem( model, &amp;model_item ); 
+<a name="anchor-91"></a>  status = ProSelectionAlloc (p_comp_path, &amp;model_item,
+			   &amp;model_sel);
+  
+
+  status = ProArrayAlloc(1,sizeof(ProFeatureCreateOptions),
+<a name="anchor-92"></a>    1, (ProArray*)&amp;opts);
+
+  opts[0]= PRO_FEAT_CR_DEFINE_MISS_ELEMS;
+
+  status = ProFeatureWithoptionsCreate (model_sel, pro_e_feature_tree,
+<a name="anchor-93"></a>    opts, PRO_REGEN_NO_FLAGS, &amp;feature, &amp;errors);
+  C_LOG (&quot; ProFeatureWithoptionsCreate&quot;); 
+
+  status = ProArrayFree((ProArray*)&amp;opts);
+  
+<a name="anchor-94"></a>  status = ProElementFree (&amp;pro_e_feature_tree ); 
+  C_LOG (&quot; ProElementFree&quot;); 
+  
+  return ( status );
+}
+<a name="anchor-95"></a>
+#undef C_LOG
+#undef C_PRINT
+</pre>
+</body>
+</html>

@@ -1,0 +1,615 @@
+<html>
+<head>
+<title>TestView.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+/*--------------------------------------------------------------------*\
+Pro/TOOLKIT includes
+\*--------------------------------------------------------------------*/
+#include &lt;ProToolkit.h>
+<a name="anchor-2"></a>#include &lt;ProMdl.h>
+#include &lt;ProMenu.h>
+#include &lt;ProMessage.h>
+#include &lt;ProView.h>
+#include &lt;ProWindows.h>
+<a name="anchor-3"></a>#include &lt;ProUtil.h>
+
+/*--------------------------------------------------------------------*\
+C System includes
+\*--------------------------------------------------------------------*/
+<a name="anchor-4"></a>
+/*--------------------------------------------------------------------*\
+Application includes
+\*--------------------------------------------------------------------*/
+#include &quot;TestError.h&quot;
+<a name="anchor-5"></a>#include &quot;TestMenu.h&quot;
+#include &quot;UtilFiles.h&quot;
+#include &quot;UtilMatrix.h&quot;
+#include &quot;UtilString.h&quot;
+#include &quot;UtilMessage.h&quot;
+<a name="anchor-6"></a>#include &lt;ProTKRunTime.h>
+#include &lt;PTApplsUnicodeUtils.h>
+
+#define EXT_VMTX  &quot;.vwm&quot;
+
+<a name="anchor-7"></a>
+#define PRO_TEST_STORE_VIEW     1
+#define PRO_TEST_RETRIEVE_VIEW  2
+#define PRO_TEST_SET_VIEW       3
+#define PRO_TEST_RESET_VIEW     4
+<a name="anchor-8"></a>#define PRO_TEST_REFRESH_VIEW   5
+#define PRO_TEST_REDISPLAY_VIEW 6
+#define PRO_TEST_ROTATE_VIEW_X  7
+#define PRO_TEST_ROTATE_VIEW_Y  8
+#define PRO_TEST_ROTATE_VIEW_Z  9
+<a name="anchor-9"></a>#define PRO_TEST_LIST_VIEWNAMES 10
+#define PRO_TEST_REFIT_VIEW     11
+#define PRO_TEST_REFIT_VINDOW   12
+
+#define FPRINT3E(a,b,c) {                       \
+<a name="anchor-10"></a>                ProTKFprintf (a, &quot;%s   %14.7e %14.7e %14.7e\n&quot;,  \
+                        b,  c[0], c[1], c[2]);  \
+                        }
+
+static ProMatrix  tmatrix  = {{1.0, 0.0, 0.0, 0.0},
+<a name="anchor-11"></a>                              {0.0, 1.0, 0.0, 0.0},
+                              {0.0, 0.0, 1.0, 0.0},
+                              {0.0, 0.0, 0.0, 1.0}};
+
+/*====================================================================*\
+<a name="anchor-12"></a>    FUNCTION :  ProTestViewMenu()
+    PURPOSE  :  Set view test menu.
+\*====================================================================*/
+int ProTestViewMenu()
+{
+<a name="anchor-13"></a>    ProMdl    model;
+    ProError  status;
+    int       menu_id, action;
+
+    /*  Declare external functions  */
+<a name="anchor-14"></a>    extern int ProTestViewSet(ProAppData app_data, int option);
+    extern int ProTestViewRotate(ProAppData app_data, int option);
+    extern int ProTestViewStore(ProAppData app_data, int option);
+    extern int ProTestViewList(ProAppData app_data, int option);
+#ifndef PROE_JR_BUILD
+<a name="anchor-15"></a>    extern int ProTestViewMatrxWrite(ProAppData app_data, int option);
+#endif
+
+
+    status = ProMdlCurrentGet(&amp;model);
+<a name="anchor-16"></a>    TEST_CALL_REPORT(&quot;ProMdlCurrentGet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    if (status != PRO_TK_NO_ERROR)
+        return(-1);
+
+<a name="anchor-17"></a>    /*  Set-up the menu. */
+    status = ProMenuFileRegister((char*)&quot;TkView&quot;,(char*) &quot;tkview.mnu&quot;, &amp;menu_id);
+    TEST_CALL_REPORT(&quot;ProMenuFileRegister()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+
+<a name="anchor-18"></a>    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Set View&quot;, 
+		(ProMenubuttonAction)ProTestViewSet, NULL, PRO_TEST_SET_VIEW);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Reset View&quot;, 
+<a name="anchor-19"></a>		(ProMenubuttonAction)ProTestViewSet, NULL, PRO_TEST_RESET_VIEW);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Refit View&quot;, 
+		(ProMenubuttonAction)ProTestViewSet, NULL, PRO_TEST_REFIT_VIEW);
+<a name="anchor-20"></a>    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Refit Window&quot;, 
+		(ProMenubuttonAction)ProTestViewSet, NULL, PRO_TEST_REFIT_VINDOW);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+<a name="anchor-21"></a>                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Rot View X&quot;, 
+	(ProMenubuttonAction)ProTestViewRotate, NULL, PRO_TEST_ROTATE_VIEW_X);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+<a name="anchor-22"></a>    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Rot View Y&quot;, 
+	(ProMenubuttonAction)ProTestViewRotate, NULL, PRO_TEST_ROTATE_VIEW_Y);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Rot View Z&quot;, 
+<a name="anchor-23"></a>	(ProMenubuttonAction)ProTestViewRotate, NULL, PRO_TEST_ROTATE_VIEW_Z);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Store View&quot;, 
+	    (ProMenubuttonAction)ProTestViewStore, NULL, PRO_TEST_STORE_VIEW);
+<a name="anchor-24"></a>    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Retrieve View&quot;, 
+	    (ProMenubuttonAction)ProTestViewStore, NULL, PRO_TEST_RETRIEVE_VIEW);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+<a name="anchor-25"></a>                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Refresh View&quot;, 
+	    (ProMenubuttonAction)ProTestViewSet, NULL, PRO_TEST_REFRESH_VIEW);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+<a name="anchor-26"></a>    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Redisplay View&quot;, 
+	    (ProMenubuttonAction)ProTestViewSet, NULL, PRO_TEST_REDISPLAY_VIEW);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-List Views&quot;, 
+<a name="anchor-27"></a>	(ProMenubuttonAction)ProTestViewList, NULL, PRO_TEST_LIST_VIEWNAMES);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+#ifndef PROE_JR_BUILD
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-View WinMatrx&quot;, 
+<a name="anchor-28"></a>                          (ProMenubuttonAction)ProTestViewMatrxWrite, NULL, 0);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+#endif
+
+<a name="anchor-29"></a>    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;-Done/Return&quot;,
+				   (ProMenubuttonAction)ProMenuDelete, NULL, 0);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+
+<a name="anchor-30"></a>    /* Exit action for the menu. */
+    status = ProMenubuttonActionSet((char*)&quot;TkView&quot;,(char*) &quot;TkView&quot;, 
+                                     (ProMenubuttonAction)ProMenuDelete, NULL, 0);
+    TEST_CALL_REPORT(&quot;ProMenubuttonActionSet()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+<a name="anchor-31"></a>
+    /* Display Menu and set it into action. */
+    status = ProMenuCreate(PROMENUTYPE_MAIN,(char*) &quot;TkView&quot;, &amp;menu_id);
+    TEST_CALL_REPORT(&quot;ProMenuCreate()&quot;, &quot;ProTestView()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+<a name="anchor-32"></a>    status = ProMenuProcess((char*)&quot;TkView&quot;, &amp;action);
+    TEST_CALL_REPORT(&quot;ProMenuProcess()&quot;, &quot;ProTestView()&quot;,
+	status, status != PRO_TK_NO_ERROR &amp;&amp; status!= PRO_TK_E_FOUND);
+
+    return(1);
+<a name="anchor-33"></a>}
+
+
+/*====================================================================*\
+    FUNCTION :  ProTestViewSet()
+<a name="anchor-34"></a>    PURPOSE  :  Set view matrix test.
+\*====================================================================*/
+int ProTestViewSet(ProAppData app_data, int option)
+{
+    ProMatrix   vmatrix, matrix;
+<a name="anchor-35"></a>    ProError    status;
+    double      tvec[4];
+    int i, w_id;
+    
+    status = ProWindowCurrentGet(&amp;w_id);
+<a name="anchor-36"></a>    TEST_CALL_REPORT(&quot;ProWindowCurrentGet()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+
+    switch(option)
+    {
+<a name="anchor-37"></a>
+      /* Set the view, using the identity matrix  */
+    case PRO_TEST_SET_VIEW:
+
+        status = ProViewMatrixGet(NULL, NULL, vmatrix);
+<a name="anchor-38"></a>        TEST_CALL_REPORT(&quot;ProViewMatrixGet()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+
+        ProUtilMatrixCopy(tmatrix, matrix);
+
+<a name="anchor-39"></a>        status = ProViewMatrixSet(NULL, NULL, matrix);
+        TEST_CALL_REPORT(&quot;ProViewMatrixSet()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+
+        status = ProWindowRepaint(PRO_VALUE_UNUSED);
+<a name="anchor-40"></a>        TEST_CALL_REPORT(&quot;ProWindowRepaint()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+
+	/*  Now shift the matrix  */
+	for(i=0; i&lt;4; i++) tvec[i]       = tmatrix[0][i];
+<a name="anchor-41"></a>	for(i=0; i&lt;4; i++) tmatrix[0][i] = tmatrix[1][i];
+	for(i=0; i&lt;4; i++) tmatrix[1][i] = tmatrix[2][i];
+	for(i=0; i&lt;4; i++) tmatrix[2][i] = tvec[i];
+
+	break;
+<a name="anchor-42"></a>
+    /*  Reset the view to default orientation  */
+    case PRO_TEST_RESET_VIEW:
+        status = ProViewReset(NULL, NULL);
+        TEST_CALL_REPORT(&quot;ProViewReset()&quot;, &quot;ProTestViewSet()&quot;,
+<a name="anchor-43"></a>                          status, status != PRO_TK_NO_ERROR);
+        status = ProWindowClear(w_id);
+        TEST_CALL_REPORT(&quot;ProWindowClear()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+        status = ProWindowRefresh(PRO_VALUE_UNUSED);
+<a name="anchor-44"></a>        TEST_CALL_REPORT(&quot;ProWindowRefresh()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+        break;
+
+    /*  Refresh the window  */
+<a name="anchor-45"></a>    case PRO_TEST_REFRESH_VIEW:
+        status = ProWindowRefresh(PRO_VALUE_UNUSED);
+        TEST_CALL_REPORT(&quot;ProWindowRefresh()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+        break;
+<a name="anchor-46"></a>
+    /*  Re-display the object  */
+    case PRO_TEST_REDISPLAY_VIEW :
+        status = ProWindowClear(w_id);
+        TEST_CALL_REPORT(&quot;ProWindowClear()&quot;, &quot;ProTestViewSet()&quot;,
+<a name="anchor-47"></a>                          status, status != PRO_TK_NO_ERROR);
+        status = ProWindowRefresh(PRO_VALUE_UNUSED);
+        TEST_CALL_REPORT(&quot;ProWindowRefresh()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+        break;
+<a name="anchor-48"></a>    case PRO_TEST_REFIT_VIEW:
+        status = ProViewRefit (NULL, NULL);
+        TEST_CALL_REPORT(&quot;ProViewRefit()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+                          
+<a name="anchor-49"></a>        break;
+    case PRO_TEST_REFIT_VINDOW:
+        status = ProWindowRefit (w_id);
+        TEST_CALL_REPORT(&quot;ProWindowRefit()&quot;, &quot;ProTestViewSet()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+<a name="anchor-50"></a>        
+        break;
+        
+    default:
+        break;
+<a name="anchor-51"></a>    }
+
+    return(1);
+}
+
+<a name="anchor-52"></a>
+
+/*====================================================================*\
+    FUNCTION :  ProTestViewRotate()
+    PURPOSE  :  Set rotated view.
+<a name="anchor-53"></a>\*====================================================================*/
+int ProTestViewRotate(ProAppData app_data, int option)
+{
+    double       angle = 0.0;
+    double       range[2] = {-180.0, 180.0};
+<a name="anchor-54"></a>    int		 w_id;
+    ProError     status;
+
+    status = ProWindowCurrentGet(&amp;w_id);
+    TEST_CALL_REPORT(&quot;ProWindowCurrentGet()&quot;, &quot;ProTestViewRotate()&quot;,
+<a name="anchor-55"></a>                          status, status != PRO_TK_NO_ERROR);
+
+    ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Enter an angle (-180,180): &quot;);
+
+    status = ProMessageDoubleRead(range, &amp;angle);
+<a name="anchor-56"></a>    TEST_CALL_REPORT(&quot;ProMessageDoubleRead&quot;, &quot;ProTestViewRotate()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+
+    if(status != PRO_TK_NO_ERROR)
+        return(-1);
+<a name="anchor-57"></a>
+    /*  Perform the requested rotation  */
+    switch(option)
+    {
+    case PRO_TEST_ROTATE_VIEW_X:
+<a name="anchor-58"></a>	status = ProViewRotate(NULL, NULL, PRO_X_ROTATION, angle);
+        TEST_CALL_REPORT(&quot;ProViewRotate&quot;, &quot;ProTestViewRotate()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+	break;
+
+<a name="anchor-59"></a>    case PRO_TEST_ROTATE_VIEW_Y:
+	ProViewRotate(NULL, NULL, PRO_Y_ROTATION, angle);
+        TEST_CALL_REPORT(&quot;ProViewRotate&quot;, &quot;ProTestViewRotate()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+	break;
+<a name="anchor-60"></a>
+    case PRO_TEST_ROTATE_VIEW_Z:
+	ProViewRotate(NULL, NULL, PRO_Z_ROTATION, angle);
+        TEST_CALL_REPORT(&quot;ProViewRotate&quot;, &quot;ProTestViewRotate()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+<a name="anchor-61"></a>	break;
+
+    default:
+	break;
+    }
+<a name="anchor-62"></a>
+    status = ProWindowClear(w_id);
+    TEST_CALL_REPORT(&quot;ProWindowClear()&quot;, &quot;ProTestViewRotate()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    status = ProWindowRefresh(PRO_VALUE_UNUSED);
+<a name="anchor-63"></a>    TEST_CALL_REPORT(&quot;ProWindowRefresh()&quot;, &quot;ProTestViewRotate()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+
+    return(1);
+}
+<a name="anchor-64"></a>
+
+/*====================================================================*\
+    FUNCTION :  ProTestViewStore()
+    PURPOSE  :  Store user's view.
+<a name="anchor-65"></a>\*====================================================================*/
+int ProTestViewStore(ProAppData app_data, int option)
+{
+    ProMdl    model;
+    ProView   p_view;
+<a name="anchor-66"></a>    ProLine   *view_names, *alt_names;
+    ProName  menu_title, w_vname;
+    wchar_t   **strings, **sel_str;
+    int       num_views, i, n_sel;
+    ProError  status;
+<a name="anchor-67"></a>
+    /*  Either store or retrieve a view  */
+    switch(option)
+    {
+    case PRO_TEST_STORE_VIEW:
+<a name="anchor-68"></a>	ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Enter a view name: &quot;);
+
+        status = ProMessageStringRead(PRO_NAME_SIZE, w_vname);
+        TEST_CALL_REPORT(&quot;ProMessageStringRead&quot;, &quot;ProTestViewStore&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+<a name="anchor-69"></a>
+	if (status != PRO_TK_NO_ERROR)
+	    return(0);
+
+        status = ProViewStore(NULL, w_vname, &amp;p_view);
+<a name="anchor-70"></a>        TEST_CALL_REPORT(&quot;ProViewStore&quot;, &quot;ProTestViewStore&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+	break;
+
+
+<a name="anchor-71"></a>    case PRO_TEST_RETRIEVE_VIEW:
+
+        status = ProMdlCurrentGet(&amp;model);
+        TEST_CALL_REPORT(&quot;ProMdlCurrentGet()&quot;, &quot;ProTestViewStore()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+<a name="anchor-72"></a>        if (status != PRO_TK_NO_ERROR)
+            return(-1);
+
+        status = ProViewNamesGet(model, &amp;view_names, &amp;alt_names, &amp;num_views);
+        TEST_CALL_REPORT(&quot;ProViewNamesGet()&quot;, &quot;ProTestViewStore()&quot;,
+<a name="anchor-73"></a>                          status, status != PRO_TK_NO_ERROR);
+
+	if (status != PRO_TK_NO_ERROR)
+        {
+
+<a name="anchor-74"></a>            ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Error in view names get.&quot;);
+	    return(0);
+	}
+	else if (num_views &lt;= 0)
+        {
+<a name="anchor-75"></a>            ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;No view has been stored!&quot;);
+            return(0);
+	}
+
+	/* Setup select menu for view names */
+<a name="anchor-76"></a>	strings = (wchar_t **) calloc(num_views+1, sizeof(wchar_t *));
+	for (i = 0; i &lt; num_views; i++) {
+	    strings[i] = (wchar_t *) calloc(1, sizeof(ProName));
+	    ProUtilWstrcpy(strings[i], view_names[i]);
+	}
+<a name="anchor-77"></a>	strings[num_views] = (wchar_t *) calloc(1, sizeof(wchar_t));
+	ProStringToWstring(strings[num_views], (char*)&quot;&quot;);
+
+	ProStringToWstring(menu_title, (char*)&quot;VIEW NAMES&quot;);
+
+<a name="anchor-78"></a>        status = ProMenuStringsSelect(menu_title, strings, 1, NULL, 
+                                      &amp;sel_str, &amp;n_sel);
+        TEST_CALL_REPORT(&quot;ProMenuStringsSelect&quot;, &quot;ProTestViewStore()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+
+<a name="anchor-79"></a>	if (status != PRO_TK_NO_ERROR)
+	    return(0);
+	else if (n_sel &lt;= 0)
+	    return(0);
+
+<a name="anchor-80"></a>        status = ProViewRetrieve(NULL, sel_str[0], &amp;p_view);
+        TEST_CALL_REPORT(&quot;ProViewRetrieve&quot;, &quot;ProTestViewStore()&quot;,
+                          status, status != PRO_TK_NO_ERROR);
+	
+	/* Free the memory */
+<a name="anchor-81"></a>	for (i = 0; i &lt;= num_views; i++) 
+             free((wchar_t *) strings[i]);
+	free((wchar_t **) strings);
+	ProArrayFree((ProArray *)&amp;view_names);
+	ProArrayFree((ProArray *)&amp;alt_names);
+<a name="anchor-82"></a>
+	break;
+
+    default:
+	break;
+<a name="anchor-83"></a>    }
+
+
+    return(1);
+}
+<a name="anchor-84"></a>
+
+/*====================================================================*\
+    FUNCTION :  ProTestViewList()
+    PURPOSE  :  List all stored views.
+<a name="anchor-85"></a>\*====================================================================*/
+int ProTestViewList(ProAppData app_data, int option)
+{
+    ProMdl    model;
+    ProView   p_view;
+<a name="anchor-86"></a>    ProLine   *view_names, *alt_names;
+    ProName   w_fname;
+    char      vname[PRO_NAME_SIZE], aname[PRO_NAME_SIZE];
+    char      fname[] = &quot;view_names.txt&quot;;
+    int       num_views, i;
+<a name="anchor-87"></a>    FILE      *fp;
+    ProError  status;
+    ProMatrix	matrix;
+
+    status = ProMdlCurrentGet(&amp;model);
+<a name="anchor-88"></a>    TEST_CALL_REPORT(&quot;ProMdlCurrentGet()&quot;, &quot;ProTestViewList()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    if (status != PRO_TK_NO_ERROR)
+        return(-1);
+
+<a name="anchor-89"></a>    status = ProViewNamesGet(model, &amp;view_names, &amp;alt_names, &amp;num_views);
+    TEST_CALL_REPORT(&quot;ProViewNamesGet()&quot;, &quot;ProTestViewList()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+
+    if (status != PRO_TK_NO_ERROR)
+<a name="anchor-90"></a>    {
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Error in view names get.&quot;);
+        return(0);
+    }
+    else if (num_views &lt;= 0)
+<a name="anchor-91"></a>    {
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;No view has been stored!&quot;);
+        return(0);
+    }
+
+<a name="anchor-92"></a>
+    if ((fp = PTApplsUnicodeFopen(fname, &quot;w&quot;)) == NULL) {
+        ProTKPrintf(&quot;\nThe output file [%s] cannot be opened.\n&quot;, fname);
+        return(0);
+    }
+<a name="anchor-93"></a>
+    if (num_views > 0)
+    {
+        for (i = 0; i &lt; num_views; i++)
+        {
+<a name="anchor-94"></a>            ProTKFprintf(fp, &quot;View Name %d: %s\t\tAlt Name: %s\n&quot;, i, 
+                    ProWstringToString(vname, view_names[i]),
+                    ProWstringToString(aname, alt_names[i])      );
+
+	    status = ProViewNameToView(model, view_names[i], &amp;p_view);
+<a name="anchor-95"></a>	    TEST_CALL_REPORT(&quot;ProViewNameToView()&quot;, &quot;ProTestViewList()&quot;,
+			     status, status != PRO_TK_NO_ERROR);
+
+	    status = ProViewMatrixGet(model, p_view, matrix);
+	    TEST_CALL_REPORT(&quot;ProViewNameToView()&quot;, &quot;ProTestViewList()&quot;,
+<a name="anchor-96"></a>			     status, status != PRO_TK_NO_ERROR);
+	    FPRINT3E(fp, &quot;    matrix[0]&quot;, matrix[0]);
+	    FPRINT3E(fp, &quot;    matrix[1]&quot;, matrix[1]);
+	    FPRINT3E(fp, &quot;    matrix[2]&quot;, matrix[2]);
+	    FPRINT3E(fp, &quot;    matrix[3]&quot;, matrix[3]);
+<a name="anchor-97"></a>        }
+        fclose(fp);
+        ProStringToWstring(w_fname, fname);
+        ProInfoWindowDisplay(w_fname, NULL, NULL);
+        TEST_CALL_REPORT(&quot;ProInfoWindowDisplay&quot;, &quot;ProTestViewList()&quot;,
+<a name="anchor-98"></a>                          status, status != PRO_TK_NO_ERROR);
+    }
+    else
+    {
+        ProTKFprintf(fp, &quot;No view has been stored!\n&quot;);
+<a name="anchor-99"></a>       	fclose(fp);
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;No view has been stored!&quot;);
+    }
+
+    ProArrayFree((ProArray *) &amp;view_names);
+<a name="anchor-100"></a>    ProArrayFree((ProArray *) &amp;alt_names);
+
+    return(num_views);
+}
+
+<a name="anchor-101"></a>
+#ifndef PROE_JR_BUILD
+
+/*====================================================================*\
+    FUNCTION :  ProTestViewMatrxWrite()
+<a name="anchor-102"></a>    PURPOSE  :  Write view matrix to a file.
+\*====================================================================*/
+int ProTestViewMatrxWrite(ProAppData app_data, int option)
+{
+    ProMdl       model;
+<a name="anchor-103"></a>    ProMdlName   model_name;
+    ProMdlType   model_type;
+    ProCharName  filename, name;
+    ProMatrix    view, window, draw;
+    int	       w_id;
+<a name="anchor-104"></a>    double       width, height, x, y;
+    FILE         *out_file;
+    ProError     status;
+
+    status = ProMdlCurrentGet(&amp;model);
+<a name="anchor-105"></a>    TEST_CALL_REPORT(&quot;ProMdlCurrentGet()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    if (status != PRO_TK_NO_ERROR)
+        return(-1);
+
+<a name="anchor-106"></a>    status = ProMdlMdlnameGet(model, model_name);
+    TEST_CALL_REPORT(&quot;ProMdlMdlnameGet()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+
+    status = ProMdlTypeGet(model, &amp;model_type);
+<a name="anchor-107"></a>    TEST_CALL_REPORT(&quot;ProMdlTypeGet()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+
+    out_file =  ProUtilGenFilePtr(model, (char*)EXT_VMTX, filename, (char*)&quot;w&quot;);
+    if( out_file == NULL )
+<a name="anchor-108"></a>    {
+	ProTKPrintf(&quot;\nThe output file cannot be opened.\n&quot;);
+	return(0);
+    }
+
+<a name="anchor-109"></a>
+    ProTKFprintf(out_file, &quot;\n&quot;);
+    if(model_type == PRO_MDL_ASSEMBLY)
+	ProTKFprintf(out_file, &quot;\n%s%s\n&quot;, &quot;Assembly Name: &quot;, 
+                           ProWstringToString(name, model_name) );
+<a name="anchor-110"></a>    else if(model_type == PRO_MDL_PART)
+	ProTKFprintf(out_file, &quot;\n%s%s\n&quot;, &quot;Part Name: &quot;,
+                           ProWstringToString(name, model_name) );
+
+    /*  For the view matrix  */
+<a name="anchor-111"></a>    ProTKFprintf(out_file, &quot;\n&quot;);
+    status = ProViewMatrixGet(NULL, NULL, view);
+    TEST_CALL_REPORT(&quot;ProViewMatrixGet()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    FPRINT3E(out_file,&quot;view[0]&quot;,view[0]);
+<a name="anchor-112"></a>    FPRINT3E(out_file,&quot;view[1]&quot;,view[1]);
+    FPRINT3E(out_file,&quot;view[2]&quot;,view[2]);
+    FPRINT3E(out_file,&quot;view[3]&quot;,view[3]);
+
+    /*  For the window matrix  */
+<a name="anchor-113"></a>    ProTKFprintf(out_file, &quot;\n&quot;);
+
+    status = ProWindowCurrentGet(&amp;w_id);
+    TEST_CALL_REPORT(&quot;ProWindowCurrentGet()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+<a name="anchor-114"></a>
+    status = ProWindowSizeGet(w_id, &amp;width, &amp;height);
+    TEST_CALL_REPORT(&quot;ProWindowSizeGet()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    
+<a name="anchor-115"></a>    status = ProWindowPositionGet(w_id, &amp;x, &amp;y);
+    TEST_CALL_REPORT(&quot;ProWindowPositionGet()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+
+    status = ProWindowCurrentMatrixGet(window);
+<a name="anchor-116"></a>    TEST_CALL_REPORT(&quot;ProWindowCurrentMatrixGet(()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+    ProTKFprintf(out_file, &quot;Width = %7.3f  Height = %7.3f  X = %7.3f  Y = %7.3f\n&quot;,
+	    width, height, x, y);
+
+<a name="anchor-117"></a>    FPRINT3E(out_file,&quot;window[0]&quot;,window[0]);
+    FPRINT3E(out_file,&quot;window[1]&quot;,window[1]);
+    FPRINT3E(out_file,&quot;window[2]&quot;,window[2]);
+    FPRINT3E(out_file,&quot;window[3]&quot;,window[3]);
+
+<a name="anchor-118"></a>    /*  For the drawing matrix  */
+    ProTKFprintf(out_file, &quot;\n&quot;);
+    status = ProViewMatrixGet(NULL, NULL, draw);
+    TEST_CALL_REPORT(&quot;ProViewMatrixGet()&quot;, &quot;ProTestViewMatrxWrite()&quot;,
+                      status, status != PRO_TK_NO_ERROR);
+<a name="anchor-119"></a>    FPRINT3E(out_file,&quot;draw[0]&quot;,draw[0]);
+    FPRINT3E(out_file,&quot;draw[1]&quot;,draw[1]);
+    FPRINT3E(out_file,&quot;draw[2]&quot;,draw[2]);
+    FPRINT3E(out_file,&quot;draw[3]&quot;,draw[3]);
+
+<a name="anchor-120"></a>    fclose (out_file);
+
+    return(0);
+}
+
+<a name="anchor-121"></a>#endif
+
+</pre>
+</body>
+</html>

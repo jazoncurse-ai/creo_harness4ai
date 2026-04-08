@@ -1,0 +1,1398 @@
+{
+  "sourceLabel": "ptc_protoolkit",
+  "sourceRoot": "D:\\PTC\\Creo10M050\\Creo 10.0.5.0\\Common Files\\protoolkit",
+  "sourcePath": "D:\\PTC\\Creo10M050\\Creo 10.0.5.0\\Common Files\\protoolkit\\protkdoc\\samples\\UtilGeom_c.html",
+  "relativePath": "protkdoc\\samples\\UtilGeom_c.html",
+  "rawPath": "C:\\Users\\诸卓成\\Documents\\Playground\\toolkit_app\\knowledge_base\\docs_raw\\ptc_protoolkit\\protkdoc\\samples\\utilgeom_c.html",
+  "parsedAt": "2026-03-19T02:02:39.440Z",
+  "kind": "doc",
+  "title": "UtilGeom.c",
+  "hash": "dcce54c5da0f522f780ff5f9f9414c91f1ad2258",
+  "size": 49761,
+  "mtimeMs": 1675867932000,
+  "chunkCount": 111,
+  "chunks": [
+    {
+      "chunkIndex": 0,
+      "title": "UtilGeom.c",
+      "startLine": 1,
+      "endLine": 1,
+      "text": "UtilGeom.c",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 1,
+      "title": "UtilGeom.c",
+      "startLine": 2,
+      "endLine": 5,
+      "text": "/*\n\tCopyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.\n*/",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 2,
+      "title": "UtilGeom.c",
+      "startLine": 6,
+      "endLine": 23,
+      "text": "/*--------------------------------------------------------------------*\\\nPro/TOOLKIT includes\n\\*--------------------------------------------------------------------*/\n#include <ProToolkit.h>\n #include <ProObjects.h>\n#include <ProSurface.h>\n#include <ProFeature.h>\n#include <ProFeatType.h>\n#include <ProSelection.h>\n #include <ProSolid.h>\n#include <ProAsmcomp.h>\n#include <ProEdge.h>\n#include <ProAxis.h>\n#include <ProCsys.h>\n #include <ProCurve.h>\n#include <ProPoint.h>\n#include <ProGeomitem.h>",
+      "apiTokens": [
+        "proasmcomp",
+        "proaxis",
+        "procsys",
+        "procurve",
+        "proedge",
+        "profeattype",
+        "profeature",
+        "progeomitem",
+        "proobjects",
+        "propoint",
+        "proselection",
+        "prosolid",
+        "prosurface",
+        "protoolkit"
+      ]
+    },
+    {
+      "chunkIndex": 3,
+      "title": "UtilGeom.c",
+      "startLine": 24,
+      "endLine": 61,
+      "text": "/*--------------------------------------------------------------------*\\\n Application includes\n\\*--------------------------------------------------------------------*/\n#include \"TestGeom.h\"\n#include \"UtilColor.h\"\n#include \"UtilGeom.h\"\n #include \"UtilIntfData.h\"\n#include \"UtilMath.h\"\n#include \"UtilMatrix.h\"\n#include \"UtilNames.h\"\n#include \"UtilString.h\"\n #include \"UtilVisit.h\"\n#include \"UtilCollect.h\"\n#include <UtilTypes.h>\n#include <UtilMessage.h>\n#include <UtilFiles.h>\n #include <PTApplsUnicodeUtils.h>\n#include <ProTKRunTime.h>\n/*====================================================================*\\\n FUNCTION : ProUtilSurfaceMesh()\n PURPOSE : Make a UV mesh over a specified surface\n \\*====================================================================*/\nint ProUtilSurfaceMesh(\n ProSurface *surface,\n double resolution, /* The step size in model unit */\n int nlines[2], /* No of U and V lines */\n ProUtilMeshAct action, /* Function to call at each mesh point */\n ProAppData tmp_app_data) /* General data */\n{\n ProError status;\n ProGeomitemdata *sdata;\n double u_min, v_min, u_max, v_max, u_step, v_step, u_res, v_res,\n uv[2], last_uv[2], der1[2][3];\n ProTestGeomData *app_data = (ProTestGeomData *) tmp_app_data;\n ProUvStatus uvstatus;\n int start, error;\n ProSolid solid;",
+      "apiTokens": [
+        "proappdata",
+        "proerror",
+        "progeomitemdata",
+        "prosolid",
+        "prosurface",
+        "protestgeomdata",
+        "protkruntime",
+        "proutilmeshact",
+        "proutilsurfacemesh",
+        "prouvstatus"
+      ]
+    },
+    {
+      "chunkIndex": 4,
+      "title": "UtilGeom.c",
+      "startLine": 62,
+      "endLine": 69,
+      "text": "solid = (ProSolid)*(app_data->model);\n/*--------------------------------------------------------------------*\\\n Get the maxmum and minium U and V for the surface\n \\*--------------------------------------------------------------------*/\n status = ProSurfaceDataGet(*surface, &sdata);\n TEST_CALL_REPORT(\"ProSurfaceDataGet()\",\"ProUtilSurfaceMesh()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosolid",
+        "prosurfacedataget",
+        "proutilsurfacemesh"
+      ]
+    },
+    {
+      "chunkIndex": 5,
+      "title": "UtilGeom.c",
+      "startLine": 70,
+      "endLine": 79,
+      "text": "/*--------------------------------------------------------------------*\\\n Calculate the U and V parameters\n\\*--------------------------------------------------------------------*/\n u_min = sdata->data.p_surface_data->uv_min[0];\n v_min = sdata->data.p_surface_data->uv_min[1];\n u_max = sdata->data.p_surface_data->uv_max[0];\n v_max = sdata->data.p_surface_data->uv_max[1];\n u_step = (u_max - u_min) / (nlines[0] + 1);\n v_step = (v_max - v_min) / (nlines[1] + 1);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 6,
+      "title": "UtilGeom.c",
+      "startLine": 80,
+      "endLine": 91,
+      "text": "/*--------------------------------------------------------------------*\\\n Calculate the U and V resolution to give the correct resolution in\n model units.\n\\*--------------------------------------------------------------------*/\n uv[0] = (u_max + u_min) / 2.0;\n uv[1] = (v_max + v_min) / 2.0;\n status = ProSurfaceXyzdataEval(*surface, uv, NULL, der1, NULL, NULL);\n TEST_CALL_REPORT(\"ProSurfaceXyzdataEval()\",\"ProUtilSurfaceMesh()\",\n status, status != PRO_TK_NO_ERROR);\n u_res = resolution / ProUtilVectorLength(der1[0]);\n v_res = resolution / ProUtilVectorLength(der1[1]);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosurfacexyzdataeval",
+        "proutilsurfacemesh",
+        "proutilvectorlength"
+      ]
+    },
+    {
+      "chunkIndex": 7,
+      "title": "UtilGeom.c",
+      "startLine": 92,
+      "endLine": 117,
+      "text": "/*--------------------------------------------------------------------*\\\n Adjust the upper limits to ensure that we get a mesh line at the max\n\\*--------------------------------------------------------------------*/\n u_max += u_res/ 2.0;\n v_max += v_res/ 2.0;\n/*--------------------------------------------------------------------*\\\n Do lines of constant U\n\\*--------------------------------------------------------------------*/\n for(uv[0] = u_min;\n uv[0] <= u_max;\n uv[0] += u_step)\n {\n last_uv[1] = -1000000.0;\n for(uv[1] = v_min;\n uv[1] <= v_max;\n uv[1] += v_res)\n {\n/*--------------------------------------------------------------------*\\\n If this point is outside the domain, skip it\n\\*--------------------------------------------------------------------*/\n status = ProSurfaceUvpntVerify(solid, *surface, uv, &uvstatus);\n TEST_CALL_REPORT(\"ProSurfaceUvpntVerify()\", \"ProUtilSurfaceMesh()\",\n status, status != PRO_TK_NO_ERROR);\n if(uvstatus == PRO_UV_OUTSIDE)\n continue;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "pro_uv_outside",
+        "prosurfaceuvpntverify",
+        "proutilsurfacemesh"
+      ]
+    },
+    {
+      "chunkIndex": 8,
+      "title": "UtilGeom.c",
+      "startLine": 118,
+      "endLine": 119,
+      "text": "start = (uv[1] - last_uv[1]) > (u_res + EPSM6);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 9,
+      "title": "UtilGeom.c",
+      "startLine": 120,
+      "endLine": 127,
+      "text": "error = (*action)(surface, uv, start, app_data);\n if(error != 0)\n {\n status = ProGeomitemdataFree(&sdata);\n TEST_CALL_REPORT(\"ProGeomitemdataFree()\",\"ProUtilSurfaceMesh()\" ,status, status != PRO_TK_NO_ERROR);\n return(error);\n }",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "progeomitemdatafree",
+        "proutilsurfacemesh"
+      ]
+    },
+    {
+      "chunkIndex": 10,
+      "title": "UtilGeom.c",
+      "startLine": 128,
+      "endLine": 131,
+      "text": "last_uv[1] = uv[1];\n }\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 11,
+      "title": "UtilGeom.c",
+      "startLine": 132,
+      "endLine": 152,
+      "text": "/*--------------------------------------------------------------------*\\\n Do lines of constant V\n\\*--------------------------------------------------------------------*/\n for(uv[1] = v_min;\n uv[1] <= v_max;\n uv[1] += v_step)\n {\n last_uv[0] = -1000000.0;\n for(uv[0] = u_min;\n uv[0] <= u_max;\n uv[0] += u_res)\n {\n/*--------------------------------------------------------------------*\\\n If this point is outside the domain, skip it\n\\*--------------------------------------------------------------------*/\n status = ProSurfaceUvpntVerify(solid, *surface, uv, &uvstatus);\n TEST_CALL_REPORT(\"ProSurfaceUvpntVerify()\", \"ProUtilSurfaceMesh()\",\n status, status != PRO_TK_NO_ERROR);\n if(uvstatus == PRO_UV_OUTSIDE)\n continue;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "pro_uv_outside",
+        "prosurfaceuvpntverify",
+        "proutilsurfacemesh"
+      ]
+    },
+    {
+      "chunkIndex": 12,
+      "title": "UtilGeom.c",
+      "startLine": 153,
+      "endLine": 154,
+      "text": "start = (uv[0] - last_uv[0]) > (v_res + EPSM6);",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 13,
+      "title": "UtilGeom.c",
+      "startLine": 155,
+      "endLine": 169,
+      "text": "error = (*action)(surface, uv, start, tmp_app_data);\n if(error != 0)\n {\n status = ProGeomitemdataFree(&sdata);\n TEST_CALL_REPORT(\"ProGeomitemdataFree()\",\"ProUtilSurfaceMesh()\",\n status, status != PRO_TK_NO_ERROR);\n return(error);\n }\n last_uv[0] = uv[0];\n }\n }\n status = ProGeomitemdataFree(&sdata);\n TEST_CALL_REPORT(\"ProGeomitemdataFree()\",\"ProUtilSurfaceMesh()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "progeomitemdatafree",
+        "proutilsurfacemesh"
+      ]
+    },
+    {
+      "chunkIndex": 14,
+      "title": "UtilGeom.c",
+      "startLine": 170,
+      "endLine": 172,
+      "text": "return(0);\n}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 15,
+      "title": "UtilGeom.c",
+      "startLine": 173,
+      "endLine": 182,
+      "text": "/*====================================================================*\\\n FUNCTION : ProUtilGeomitemshapeDump()\n PURPOSE : Dump the geometry of a geometry item\n\\*====================================================================*/\nint ProUtilGeomitemshapeDump(\n FILE *fp,\n ProGeomitemdata *geom)\n {\n ProUtilCname type_str;",
+      "apiTokens": [
+        "progeomitemdata",
+        "proutilcname",
+        "proutilgeomitemshapedump"
+      ]
+    },
+    {
+      "chunkIndex": 16,
+      "title": "UtilGeom.c",
+      "startLine": 183,
+      "endLine": 193,
+      "text": "switch(geom->obj_type)\n {\n case PRO_AXIS :\n case PRO_EDGE :\n case PRO_CURVE :\n case PRO_POINT :\n/*--------------------------------------------------------------------*\\\n Get and dump geometry of the curve for the axis, edge, or curve\n\\*--------------------------------------------------------------------*/\n ProUtilObjtypeStr(geom->obj_type, type_str);",
+      "apiTokens": [
+        "pro_axis",
+        "pro_curve",
+        "pro_edge",
+        "pro_point",
+        "proutilobjtypestr"
+      ]
+    },
+    {
+      "chunkIndex": 17,
+      "title": "UtilGeom.c",
+      "startLine": 194,
+      "endLine": 224,
+      "text": "ProTKFprintf(fp,\"CURVE geometry for %s\\n\", type_str);\n ProUtilCurvedataPrint(fp, (char*)\"\\0\", geom->data.p_curve_data);\n break;\n case PRO_CSYS :\n/*--------------------------------------------------------------------*\\\n Dump directly the CSYS geometry\n \\*--------------------------------------------------------------------*/\n ProTKFprintf(fp,\"CSYS geometry\\n\");\n ProTKFprintf(fp,\"X vector = %.5f, %.5f, %.5f\\n\",\n geom->data.p_csys_data->x_vector[0],\n geom->data.p_csys_data->x_vector[1],\n geom->data.p_csys_data->x_vector[2]);\n ProTKFprintf(fp,\"Y vector = %.5f, %.5f, %.5f\\n\",\n geom->data.p_csys_data->y_vector[0],\n geom->data.p_csys_data->y_vector[1],\n geom->data.p_csys_data->y_vector[2]);\n ProTKFprintf(fp,\"Z vector = %.5f, %.5f, %.5f\\n\",\n geom->data.p_csys_data->z_vector[0],\n geom->data.p_csys_data->z_vector[1],\n geom->data.p_csys_data->z_vector[2]);\n ProTKFprintf(fp,\"Shift vec= %.5f, %.5f, %.5f\\n\",\n geom->data.p_csys_data->origin[0],\n geom->data.p_csys_data->origin[1],\n geom->data.p_csys_data->origin[2]);\n break;\n case PRO_SURFACE :\n /*--------------------------------------------------------------------*\\\n Get and dump the surface geometry\n\\*--------------------------------------------------------------------*/\n ProUtilObjtypeStr(geom->obj_type, type_str);",
+      "apiTokens": [
+        "pro_csys",
+        "pro_surface",
+        "protkfprintf",
+        "proutilcurvedataprint",
+        "proutilobjtypestr"
+      ]
+    },
+    {
+      "chunkIndex": 18,
+      "title": "UtilGeom.c",
+      "startLine": 225,
+      "endLine": 227,
+      "text": "ProTKFprintf(fp,\"SURFACE geometry for %s\\n\", type_str);\n ProUtilSurfacedataPrint(fp, (char*)\"\\0\", geom->data.p_surface_data);",
+      "apiTokens": [
+        "protkfprintf",
+        "proutilsurfacedataprint"
+      ]
+    },
+    {
+      "chunkIndex": 19,
+      "title": "UtilGeom.c",
+      "startLine": 228,
+      "endLine": 230,
+      "text": "default :;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 20,
+      "title": "UtilGeom.c",
+      "startLine": 231,
+      "endLine": 233,
+      "text": "return(0);\n}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 21,
+      "title": "UtilGeom.c",
+      "startLine": 234,
+      "endLine": 272,
+      "text": "/*====================================================================*\\\n FUNCTION : ProUtilGeomitemDump()\n PURPOSE : Dump the geometry of a selected geometry item\n EDGE, AXIS, CSYS, CURVE, POINT, QUILT, SURFACE\n\\*====================================================================*/\nint ProUtilGeomitemDump(\n FILE *fp,\n ProSelection *item)\n{\n ProError status;\n ProVector xyz_point, xyz_min, xyz_max, dir;\n double area, length;\n int m, i, n, curve_id, comp_crv_id;\n ProMdl comp;\n ProAsmcomppath temp_comp_path;\n ProCharName name, type;\n ProGeomitemdata *gitem_data = NULL;\n ProAxis axis;\n ProPoint point, point2;\n ProCsys p_csys;\n ProCurve p_curve ;\n ProEdge p_edge;\n ProQuilt p_quilt;\n ProSurface p_surface;\n ProAsmcomppath comp_path;\n ProModelitem model_item;\n ProGeomitem geomitem;\n ProCurvedata *p_curve_data;\n ProSurfacedata *p_surf_data;\n ProMdlType mdltype;\n CurveComponent *curvecomps;\n ProEnttype curve_type;\n ProVectorlist vect_list;\n int num, id;\n double\tt;\n ProUvParam uv[2], uvd1[2], uvd2[2];\n ProCharName type_str;\n ProContour *p_contours;",
+      "apiTokens": [
+        "proasmcomppath",
+        "proaxis",
+        "procharname",
+        "procontour",
+        "procsys",
+        "procurve",
+        "procurvedata",
+        "proedge",
+        "proenttype",
+        "proerror",
+        "progeomitem",
+        "progeomitemdata",
+        "promdl",
+        "promdltype",
+        "promodelitem",
+        "propoint",
+        "proquilt",
+        "proselection",
+        "prosurface",
+        "prosurfacedata",
+        "proutilgeomitemdump",
+        "prouvparam",
+        "provector",
+        "provectorlist"
+      ]
+    },
+    {
+      "chunkIndex": 22,
+      "title": "UtilGeom.c",
+      "startLine": 273,
+      "endLine": 276,
+      "text": "status = ProSelectionAsmcomppathGet(*item, &comp_path);\n TEST_CALL_REPORT(\"ProSelectionAsmcomppathGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionasmcomppathget",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 23,
+      "title": "UtilGeom.c",
+      "startLine": 277,
+      "endLine": 288,
+      "text": "/*--------------------------------------------------------------------*\\\n Dump the component id table (the path through the assembly)\n\\*--------------------------------------------------------------------*/\n ProTKFprintf(fp,\"Component table ..\\n\");\n memcpy(&temp_comp_path, &comp_path, sizeof(ProAsmcomppath));\n for(m=0; m < comp_path.table_num; m++)\n {\n temp_comp_path.table_num = m+1;\n status = ProAsmcomppathMdlGet(&temp_comp_path, &comp);\n TEST_CALL_REPORT(\"ProAsmcomppathMdlGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proasmcomppath",
+        "proasmcomppathmdlget",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 24,
+      "title": "UtilGeom.c",
+      "startLine": 289,
+      "endLine": 290,
+      "text": "ProUtilModelnameGet(&comp, name, type);",
+      "apiTokens": [
+        "proutilmodelnameget"
+      ]
+    },
+    {
+      "chunkIndex": 25,
+      "title": "UtilGeom.c",
+      "startLine": 291,
+      "endLine": 302,
+      "text": "ProTKFprintf(fp, \" comp_id_table[%2d] = %2d, model = %s.%s\\n\",\n m, comp_path.comp_id_table[m],\n name, type);\n }\n ProTKFprintf(fp,\"\\n\");\n/*--------------------------------------------------------------------*\\\n Depending upon the object type, get its geometry\n\\*--------------------------------------------------------------------*/\n status = ProSelectionModelitemGet(*item, &model_item);\n TEST_CALL_REPORT(\"ProSelectionModelitemGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionmodelitemget",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 26,
+      "title": "UtilGeom.c",
+      "startLine": 303,
+      "endLine": 307,
+      "text": "/*--------------------------------------------------------------------*\\\n Dump the geomitem type and id\n \\*--------------------------------------------------------------------*/\n ProUtilObjtypeStr(model_item.type, type_str);",
+      "apiTokens": [
+        "proutilobjtypestr"
+      ]
+    },
+    {
+      "chunkIndex": 27,
+      "title": "UtilGeom.c",
+      "startLine": 308,
+      "endLine": 309,
+      "text": "ProTKFprintf(fp, \"Geometry item %s id %d.\\n\", type_str, model_item.id);",
+      "apiTokens": [
+        "protkfprintf"
+      ]
+    },
+    {
+      "chunkIndex": 28,
+      "title": "UtilGeom.c",
+      "startLine": 310,
+      "endLine": 319,
+      "text": "switch(model_item.type)\n {\n case PRO_EDGE :\n/*--------------------------------------------------------------------*\\\n Get the length of the edge\n \\*--------------------------------------------------------------------*/\n status = ProEdgeInit((ProSolid)model_item.owner, model_item.id, &p_edge);\n TEST_CALL_REPORT(\"ProEdgeInit()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_edge",
+        "pro_tk_no_error",
+        "proedgeinit",
+        "prosolid",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 29,
+      "title": "UtilGeom.c",
+      "startLine": 320,
+      "endLine": 326,
+      "text": "status = ProEdgeToGeomitem((ProSolid)model_item.owner, p_edge, &geomitem);\n TEST_CALL_REPORT(\"ProEdgeToGeomitem()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProGeomitemToEdge(&geomitem, &p_edge);\n TEST_CALL_REPORT(\"ProGeomitemToEdge()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proedgetogeomitem",
+        "progeomitemtoedge",
+        "prosolid",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 30,
+      "title": "UtilGeom.c",
+      "startLine": 327,
+      "endLine": 331,
+      "text": "status = ProEdgeLengthEval(p_edge, &length);\n TEST_CALL_REPORT(\"ProEdgeLengthEval()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n ProTKFprintf(fp,\"Edge length = %6.2f\\n\\n\", length);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proedgelengtheval",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 31,
+      "title": "UtilGeom.c",
+      "startLine": 332,
+      "endLine": 359,
+      "text": "/*--------------------------------------------------------------------*\\\n Get the geometrical equations for the edge\n\\*--------------------------------------------------------------------*/\n status = ProEdgeDataGet(p_edge, &gitem_data);\n TEST_CALL_REPORT(\"ProEdgeDataGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n if(status == PRO_TK_NO_ERROR)\n {\n /*--------------------------------------------------------------------*\\\n Dump the edge geometry\n\\*--------------------------------------------------------------------*/\n ProUtilGeomitemshapeDump(fp, gitem_data);\n }\n /*--------------------------------------------------------------------*\\\n Edge to NURBS\n\\*--------------------------------------------------------------------*/\n status = ProEdgeToNURBS(p_edge, &p_curve_data);\n TEST_CALL_REPORT(\"ProEdgeToNURBS()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n if(status == PRO_TK_NO_ERROR)\n {\n ProTKFprintf(fp, \"Edge, translated to NURBS\\n\");\n ProUtilCurvedataPrint(fp, (char*)\" \", p_curve_data);\n status = ProCurveDataFree(&p_curve_data);\n TEST_CALL_REPORT(\"ProCurveDataFree()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n }",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "procurvedatafree",
+        "proedgedataget",
+        "proedgetonurbs",
+        "protkfprintf",
+        "proutilcurvedataprint",
+        "proutilgeomitemdump",
+        "proutilgeomitemshapedump"
+      ]
+    },
+    {
+      "chunkIndex": 32,
+      "title": "UtilGeom.c",
+      "startLine": 360,
+      "endLine": 372,
+      "text": "status = ProEdgeTessellationGet(p_edge, &vect_list,\n NULL, NULL, NULL, &num);\n\tTEST_CALL_REPORT(\"ProEdgeTessellationGet()\",\n \"ProUtilGeomitemDump()\", status, status != PRO_TK_NO_ERROR);\n\tProTKFprintf(fp,\"Edge, tesselated with %d points\\n\", num);\n for (i = 0; i < num ; i++)\n\t{\n ProTKFprintf(fp,\"\\tvector[%d] = %6.2f, %6.2f, %6.2f\\n\", i,\n vect_list[i][0],\n vect_list[i][1],\n vect_list[i][2]);\n\t}",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proedgetessellationget",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 33,
+      "title": "UtilGeom.c",
+      "startLine": 373,
+      "endLine": 383,
+      "text": "ProArrayFree((ProArray*)&vect_list);\n\tProTKFprintf(fp,\"Edge, UV data\\n\");\n ProTKFprintf(fp,\"\\t t uv[0] uv[1] uvd1[0] uvd1[1]\"\n \" uvd2[0] uvd2[1]\\n\");\n\tfor (i=0; i<=4; i++)\n\t{\n t=i*0.25;\n status = ProEdgeUvdataEval(p_edge, t, uv, uvd1, uvd2);\n TEST_CALL_REPORT(\"ProEdgeUvdataEval()\",\n \"ProUtilGeomitemDump()\", status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proarray",
+        "proarrayfree",
+        "proedgeuvdataeval",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 34,
+      "title": "UtilGeom.c",
+      "startLine": 384,
+      "endLine": 387,
+      "text": "ProTKFprintf(fp,\"\\t %4.2f %7.2f %7.2f %7.2f %7.2f %7.2f %7.2f\\n\",\n t, uv[0][0], uv[0][1], uvd1[0][0], uvd1[0][1], uvd2[0][0],\n uvd2[0][1]);",
+      "apiTokens": [
+        "protkfprintf"
+      ]
+    },
+    {
+      "chunkIndex": 35,
+      "title": "UtilGeom.c",
+      "startLine": 388,
+      "endLine": 392,
+      "text": "ProTKFprintf(fp,\"\\t %4.2f %7.2f %7.2f %7.2f %7.2f %7.2f %7.2f\\n\",\n t, uv[1][0], uv[1][1], uvd1[1][0], uvd1[1][1], uvd2[1][0],\n uvd2[1][1]);\n\t}",
+      "apiTokens": [
+        "protkfprintf"
+      ]
+    },
+    {
+      "chunkIndex": 36,
+      "title": "UtilGeom.c",
+      "startLine": 393,
+      "endLine": 394,
+      "text": "break;",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 37,
+      "title": "UtilGeom.c",
+      "startLine": 395,
+      "endLine": 402,
+      "text": "case PRO_AXIS :\n/*--------------------------------------------------------------------*\\\n Get the geometrical equations for the axis (a line)\n\\*--------------------------------------------------------------------*/\n status = ProAxisInit((ProSolid)model_item.owner, model_item.id, &axis);\n TEST_CALL_REPORT(\"ProAxisInit()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_axis",
+        "pro_tk_no_error",
+        "proaxisinit",
+        "prosolid",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 38,
+      "title": "UtilGeom.c",
+      "startLine": 403,
+      "endLine": 409,
+      "text": "status = ProAxisToGeomitem((ProSolid)model_item.owner, axis, &geomitem);\n TEST_CALL_REPORT(\"ProAxisToGeomitem()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProGeomitemToAxis(&geomitem, &axis);\n TEST_CALL_REPORT(\"ProGeomitemToAxis()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proaxistogeomitem",
+        "progeomitemtoaxis",
+        "prosolid",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 39,
+      "title": "UtilGeom.c",
+      "startLine": 410,
+      "endLine": 413,
+      "text": "status = ProAxisDataGet(axis, &gitem_data);\n TEST_CALL_REPORT(\"ProAxisDataGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proaxisdataget",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 40,
+      "title": "UtilGeom.c",
+      "startLine": 414,
+      "endLine": 421,
+      "text": "if(status == PRO_TK_NO_ERROR)\n {\n/*--------------------------------------------------------------------*\\\n Dump the axis geometry\n\\*--------------------------------------------------------------------*/\n ProUtilGeomitemshapeDump(fp, gitem_data);\n }",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proutilgeomitemshapedump"
+      ]
+    },
+    {
+      "chunkIndex": 41,
+      "title": "UtilGeom.c",
+      "startLine": 422,
+      "endLine": 428,
+      "text": "/*--------------------------------------------------------------------*\\\n Check the parent surface\n \\*--------------------------------------------------------------------*/\n\tstatus = ProAxisSurfaceGet(model_item.owner, axis, &p_surface);\n\tTEST_CALL_REPORT(\"ProAxisSurfaceGet()\", \"ProTestGeomitemVisAct()\",\n status, status!=PRO_TK_NO_ERROR && status != PRO_TK_E_NOT_FOUND);",
+      "apiTokens": [
+        "pro_tk_e_not_found",
+        "pro_tk_no_error",
+        "proaxissurfaceget",
+        "protestgeomitemvisact"
+      ]
+    },
+    {
+      "chunkIndex": 42,
+      "title": "UtilGeom.c",
+      "startLine": 429,
+      "endLine": 434,
+      "text": "if (status == PRO_TK_NO_ERROR)\n {\n status = ProSurfaceIdGet(p_surface, &id);\n TEST_CALL_REPORT(\"ProAxisSurfaceGet()\",\n \"ProTestGeomitemVisAct()\", status, status!=PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proaxissurfaceget",
+        "prosurfaceidget",
+        "protestgeomitemvisact"
+      ]
+    },
+    {
+      "chunkIndex": 43,
+      "title": "UtilGeom.c",
+      "startLine": 435,
+      "endLine": 445,
+      "text": "ProTKFprintf(fp,\"\\tAxis was created by surface %d\\n\", id);\n }\n break;\n case PRO_CSYS :\n /*--------------------------------------------------------------------*\\\n Get the geometry of the CSYS\n\\*--------------------------------------------------------------------*/\n status = ProCsysInit((ProSolid)model_item.owner,model_item.id,&p_csys);\n TEST_CALL_REPORT(\"ProCsysInit()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_csys",
+        "pro_tk_no_error",
+        "procsysinit",
+        "prosolid",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 44,
+      "title": "UtilGeom.c",
+      "startLine": 446,
+      "endLine": 452,
+      "text": "status = ProCsysToGeomitem((ProSolid)model_item.owner, p_csys, &geomitem);\n TEST_CALL_REPORT(\"ProCsysToGeomitem()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProGeomitemToCsys(&geomitem, &p_csys);\n TEST_CALL_REPORT(\"ProGeomitemToCsys()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "procsystogeomitem",
+        "progeomitemtocsys",
+        "prosolid",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 45,
+      "title": "UtilGeom.c",
+      "startLine": 453,
+      "endLine": 456,
+      "text": "status = ProCsysDataGet(p_csys, &gitem_data);\n TEST_CALL_REPORT(\"ProCsysDataGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "procsysdataget",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 46,
+      "title": "UtilGeom.c",
+      "startLine": 457,
+      "endLine": 465,
+      "text": "if(status == PRO_TK_NO_ERROR)\n {\n /*--------------------------------------------------------------------*\\\n Dump the geometry of the csys\n\\*--------------------------------------------------------------------*/\n ProUtilGeomitemshapeDump(fp, gitem_data);\n }\n break;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proutilgeomitemshapedump"
+      ]
+    },
+    {
+      "chunkIndex": 47,
+      "title": "UtilGeom.c",
+      "startLine": 466,
+      "endLine": 473,
+      "text": "case PRO_CURVE :\n/*--------------------------------------------------------------------*\\\n Get the geometrical equations for the CURVE\n \\*--------------------------------------------------------------------*/\n status = ProCurveInit((ProSolid)model_item.owner,model_item.id,&p_curve);\n TEST_CALL_REPORT(\"ProCurveInit()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_curve",
+        "pro_tk_no_error",
+        "procurveinit",
+        "prosolid",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 48,
+      "title": "UtilGeom.c",
+      "startLine": 474,
+      "endLine": 480,
+      "text": "status = ProCurveToGeomitem((ProSolid)model_item.owner, p_curve, &geomitem);\n TEST_CALL_REPORT(\"ProCurveToGeomitem()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProGeomitemToCurve(&geomitem, &p_curve);\n TEST_CALL_REPORT(\"ProGeomitemToCurve()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "procurvetogeomitem",
+        "progeomitemtocurve",
+        "prosolid",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 49,
+      "title": "UtilGeom.c",
+      "startLine": 481,
+      "endLine": 485,
+      "text": "status = ProCurveLengthEval(p_curve, &length);\n TEST_CALL_REPORT(\"ProCurveLengthEval()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n ProTKFprintf(fp,\"Curve length = %6.2f\\n\\n\", length);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "procurvelengtheval",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 50,
+      "title": "UtilGeom.c",
+      "startLine": 486,
+      "endLine": 499,
+      "text": "/*--------------------------------------------------------------------*\\\n Maybe it's an ordinary datum curve\n\\*--------------------------------------------------------------------*/\n status = ProCurveDataGet(p_curve, &gitem_data);\n TEST_CALL_REPORT(\"ProCurveDataGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n if(status == PRO_TK_NO_ERROR)\n {\n /*--------------------------------------------------------------------*\\\n Dump the geometry of the curve\n\\*--------------------------------------------------------------------*/\n ProUtilGeomitemshapeDump(fp, gitem_data);\n }",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "procurvedataget",
+        "proutilgeomitemdump",
+        "proutilgeomitemshapedump"
+      ]
+    },
+    {
+      "chunkIndex": 51,
+      "title": "UtilGeom.c",
+      "startLine": 500,
+      "endLine": 510,
+      "text": "/*--------------------------------------------------------------------*\\\n Curve to NURBS\n\\*--------------------------------------------------------------------*/\n status = ProCurveToNURBS(p_curve, &p_curve_data);\n TEST_CALL_REPORT(\"ProCurveToNURBS()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n if(status == PRO_TK_NO_ERROR)\n {\n ProTKFprintf(fp, \"Curve, translated to NURBS\\n\");\n ProUtilCurvedataPrint(fp, (char*)\" \", p_curve_data);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "procurvetonurbs",
+        "protkfprintf",
+        "proutilcurvedataprint",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 52,
+      "title": "UtilGeom.c",
+      "startLine": 511,
+      "endLine": 527,
+      "text": "status = ProCurveDataFree(&p_curve_data);\n TEST_CALL_REPORT(\"ProCurveDataFree()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n }\n/*--------------------------------------------------------------------*\\\n Maybe it's a composite curve.\n\\*--------------------------------------------------------------------*/\n#ifndef PT_PRODUCTS_BUILD\n status = ProCurveTypeGet(p_curve, &curve_type);\n TEST_CALL_REPORT(\"ProCurveTypeGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n\tif (curve_type == PRO_ENT_CMP_CRV )\n\t{\n status = ProUtilCollectCurveComponents(p_curve, &curvecomps);\n if (status!=PRO_TK_NO_ERROR)\n break;",
+      "apiTokens": [
+        "pro_ent_cmp_crv",
+        "pro_tk_no_error",
+        "procurvedatafree",
+        "procurvetypeget",
+        "proutilcollectcurvecomponents",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 53,
+      "title": "UtilGeom.c",
+      "startLine": 528,
+      "endLine": 539,
+      "text": "status = ProArraySizeGet((ProArray)curvecomps, &n);\n TEST_CALL_REPORT(\"ProArraySizeGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n for (i=0; i<n; i++)\n {\n status = ProCurveIdGet(curvecomps[i].p_owner, &curve_id);\n TEST_CALL_REPORT(\"ProCurveIdGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProCurveIdGet(curvecomps[i].p_curve, &comp_crv_id);\n TEST_CALL_REPORT(\"ProCurveIdGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proarray",
+        "proarraysizeget",
+        "procurveidget",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 54,
+      "title": "UtilGeom.c",
+      "startLine": 540,
+      "endLine": 557,
+      "text": "ProTKFprintf(fp, \"Curve %d, component %d, index %d, flip %d\\n\",\n curve_id, comp_crv_id, curvecomps[i].index,\n curvecomps[i].flip);\n }\n status = ProArrayFree((ProArray*)&curvecomps);\n TEST_CALL_REPORT(\"ProArrayFree()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n\t}\n#endif /* #ifndef PT_PRODUCTS_BUILD */\n break;\n case PRO_POINT :\n/*--------------------------------------------------------------------*\\\n Get and dump directly the coordinates of the datum point\n\\*--------------------------------------------------------------------*/\n status = ProPointInit((ProSolid)model_item.owner, model_item.id, &point);\n TEST_CALL_REPORT(\"ProPointInit()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_point",
+        "pro_tk_no_error",
+        "proarray",
+        "proarrayfree",
+        "propointinit",
+        "prosolid",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 55,
+      "title": "UtilGeom.c",
+      "startLine": 558,
+      "endLine": 570,
+      "text": "status = ProPointIdGet(point, &geomitem.id);\n TEST_CALL_REPORT(\"ProPointIdGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProPointToGeomitem((ProSolid)model_item.owner, point, &geomitem);\n TEST_CALL_REPORT(\"ProPointToGeomitem()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProGeomitemToPoint(&geomitem, &point2);\n TEST_CALL_REPORT(\"ProGeomitemToPoint()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProPointCoordGet(point, xyz_point);\n TEST_CALL_REPORT(\"ProPointCoordGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "progeomitemtopoint",
+        "propointcoordget",
+        "propointidget",
+        "propointtogeomitem",
+        "prosolid",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 56,
+      "title": "UtilGeom.c",
+      "startLine": 571,
+      "endLine": 579,
+      "text": "ProTKFprintf(fp,\"Geometry for datum point = %6.2f, %6.2f, %6.2f\\n\",\n xyz_point[0], xyz_point[1], xyz_point[2]);\n break;\n case PRO_QUILT :\n#ifndef PT_PRODUCTS_BUILD\n status = ProQuiltInit((ProSolid)model_item.owner, model_item.id, &p_quilt);\n TEST_CALL_REPORT(\"ProQuiltInit()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_quilt",
+        "pro_tk_no_error",
+        "proquiltinit",
+        "prosolid",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 57,
+      "title": "UtilGeom.c",
+      "startLine": 580,
+      "endLine": 599,
+      "text": "status = ProQuiltIdGet(p_quilt, &geomitem.id);\n TEST_CALL_REPORT(\"ProQuiltIdGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProQuiltToGeomitem((ProSolid)model_item.owner, p_quilt, &geomitem);\n TEST_CALL_REPORT(\"ProQuiltToGeomitem()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProGeomitemToQuilt(&geomitem, &p_quilt);\n TEST_CALL_REPORT(\"ProGeomitemToQuilt()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n ProTKFprintf(fp,\"Quilt id %d\\n\", geomitem.id);\n#endif /* #ifndef PT_PRODUCTS_BUILD */\n break;\n case PRO_SURFACE :\n/*--------------------------------------------------------------------*\\\n Get and dump the area of the surface\n\\*--------------------------------------------------------------------*/\n status = ProSurfaceInit(model_item.owner, model_item.id, &p_surface);\n TEST_CALL_REPORT(\"ProSurfaceInit()\", \"ProUtilGeomitemDump()\",\n status, (status != PRO_TK_NO_ERROR));",
+      "apiTokens": [
+        "pro_surface",
+        "pro_tk_no_error",
+        "progeomitemtoquilt",
+        "proquiltidget",
+        "proquilttogeomitem",
+        "prosolid",
+        "prosurfaceinit",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 58,
+      "title": "UtilGeom.c",
+      "startLine": 600,
+      "endLine": 606,
+      "text": "status = ProSurfaceToGeomitem((ProSolid)model_item.owner, p_surface, &geomitem);\n TEST_CALL_REPORT(\"ProSurfaceToGeomitem()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n status = ProGeomitemToSurface(&geomitem, &p_surface);\n TEST_CALL_REPORT(\"ProGeomitemToSurface()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "progeomitemtosurface",
+        "prosolid",
+        "prosurfacetogeomitem",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 59,
+      "title": "UtilGeom.c",
+      "startLine": 607,
+      "endLine": 622,
+      "text": "status = ProSurfaceAreaEval(p_surface, &area);\n TEST_CALL_REPORT(\"ProSurfaceAreaEval()\", \"ProUtilGeomitemDump()\",\n status, (status != PRO_TK_NO_ERROR &&\n status != PRO_TK_OUT_OF_RANGE));\n if(status == PRO_TK_NO_ERROR)\n ProTKFprintf(fp,\"Surface area is %6.2f\\n\\n\", area);\n/*--------------------------------------------------------------------*\\\n Get surface extremes\n\\*--------------------------------------------------------------------*/\n status = ProUtilCollectSurfaceContours(p_surface, &p_contours);\n if (status == PRO_TK_NO_ERROR)\n {\n ProArrayFree((ProArray*)&p_contours);\n /* Do not calculate extremes if surface doesn't have edges */\n dir [0] = dir[1] = dir[2] = 0.7071;",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "pro_tk_out_of_range",
+        "proarray",
+        "proarrayfree",
+        "prosurfaceareaeval",
+        "protkfprintf",
+        "proutilcollectsurfacecontours",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 60,
+      "title": "UtilGeom.c",
+      "startLine": 623,
+      "endLine": 626,
+      "text": "status = ProSurfaceExtremesEval(p_surface, dir, xyz_min, xyz_max);\n TEST_CALL_REPORT(\"ProSurfaceExtremesEval()\",\n \"ProUtilGeomitemDump()\", status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosurfaceextremeseval",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 61,
+      "title": "UtilGeom.c",
+      "startLine": 627,
+      "endLine": 635,
+      "text": "ProTKFprintf(fp,\"Surface extremes (min) %.2f %.2f %.2f\\n\",\n xyz_min[0], xyz_min[1], xyz_min[2]);\n ProTKFprintf(fp,\"Surface extremes (max) %.2f %.2f %.2f\\n\\n\",\n xyz_max[0], xyz_max[1], xyz_max[2]);\n }\n\tstatus = ProMdlTypeGet(model_item.owner, &mdltype);\n TEST_CALL_REPORT(\"ProMdlTypeGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "promdltypeget",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 62,
+      "title": "UtilGeom.c",
+      "startLine": 636,
+      "endLine": 642,
+      "text": "#ifndef PT_PRODUCTS_BUILD\n\tif (mdltype == PRO_MDL_PART)\n {\n status = ProSurfaceQuiltGet((ProSolid)model_item.owner ,p_surface, &p_quilt);\n TEST_CALL_REPORT(\" ProSurfaceQuiltGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR && status != PRO_TK_E_NOT_FOUND);",
+      "apiTokens": [
+        "pro_mdl_part",
+        "pro_tk_e_not_found",
+        "pro_tk_no_error",
+        "prosolid",
+        "prosurfacequiltget",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 63,
+      "title": "UtilGeom.c",
+      "startLine": 643,
+      "endLine": 653,
+      "text": "if (status == PRO_TK_NO_ERROR)\n ProTKFprintf(fp, \"This surface belong to quilt\\n\");\n\t}\n#endif /* #ifndef PT_PRODUCTS_BUILD */\n/*--------------------------------------------------------------------*\\\n Get the geometrical equations of the surface\n\\*--------------------------------------------------------------------*/\n status = ProSurfaceDataGet(p_surface, &gitem_data);\n TEST_CALL_REPORT(\"ProSurfaceDataGet()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosurfacedataget",
+        "protkfprintf",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 64,
+      "title": "UtilGeom.c",
+      "startLine": 654,
+      "endLine": 671,
+      "text": "if(status == PRO_TK_NO_ERROR)\n {\n/*--------------------------------------------------------------------*\\\n Dump the geometry of the surface\n \\*--------------------------------------------------------------------*/\n ProUtilGeomitemshapeDump(fp, gitem_data);\n }\n/*--------------------------------------------------------------------*\\\n Surface to NURBS\n \\*--------------------------------------------------------------------*/\n status = ProSurfaceToNURBS(p_surface, &p_surf_data);\n TEST_CALL_REPORT(\"ProSurfaceToNURBS()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n if(status == PRO_TK_NO_ERROR)\n {\n ProTKFprintf(fp, \"Surface, translated to NURBS\\n\");\n ProUtilSurfacedataPrint(fp, (char*)\" \", p_surf_data);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosurfacetonurbs",
+        "protkfprintf",
+        "proutilgeomitemdump",
+        "proutilgeomitemshapedump",
+        "proutilsurfacedataprint"
+      ]
+    },
+    {
+      "chunkIndex": 65,
+      "title": "UtilGeom.c",
+      "startLine": 672,
+      "endLine": 676,
+      "text": "status = ProSurfaceDataFree(&p_surf_data);\n TEST_CALL_REPORT(\"ProSurfaceDataFree()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n }",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosurfacedatafree",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 66,
+      "title": "UtilGeom.c",
+      "startLine": 677,
+      "endLine": 680,
+      "text": "break;\n default :;\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 67,
+      "title": "UtilGeom.c",
+      "startLine": 681,
+      "endLine": 687,
+      "text": "if (gitem_data != NULL)\n {\n status = ProGeomitemdataFree(&gitem_data);\n TEST_CALL_REPORT(\"ProGeomitemdataFree()\", \"ProUtilGeomitemDump()\",\n status, status != PRO_TK_NO_ERROR);\n }",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "progeomitemdatafree",
+        "proutilgeomitemdump"
+      ]
+    },
+    {
+      "chunkIndex": 68,
+      "title": "UtilGeom.c",
+      "startLine": 688,
+      "endLine": 690,
+      "text": "return(0);\n}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 69,
+      "title": "UtilGeom.c",
+      "startLine": 691,
+      "endLine": 712,
+      "text": "/*====================================================================*\\\n FUNCTION : ProUtilPointMindist()\n PURPOSE : Minimum distance between a point and an edge, curve,\n or surface.\n\\*====================================================================*/\nint ProUtilPointMindist(\n ProVector point, /* I - Input point in root coords */\n ProSelection *item, /* I - Edge, Curve or Surface */\n double *distance, /* O - Minimum distance */\n double *closest) /* O - Closest point in root coords */\n{\n ProError status;\n ProMatrix transform;\n ProVector local_point;\n double t;\n ProUvParam uv;\n ProCurve p_curve;\n ProEdge p_edge;\n ProSurface p_surface;\n ProAsmcomppath comp_path;\n ProModelitem model_item;",
+      "apiTokens": [
+        "proasmcomppath",
+        "procurve",
+        "proedge",
+        "proerror",
+        "promatrix",
+        "promodelitem",
+        "proselection",
+        "prosurface",
+        "proutilpointmindist",
+        "prouvparam",
+        "provector"
+      ]
+    },
+    {
+      "chunkIndex": 70,
+      "title": "UtilGeom.c",
+      "startLine": 713,
+      "endLine": 716,
+      "text": "status = ProSelectionAsmcomppathGet(*item, &comp_path);\n TEST_CALL_REPORT(\"ProSelectionAsmcomppathGet()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionasmcomppathget",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 71,
+      "title": "UtilGeom.c",
+      "startLine": 717,
+      "endLine": 725,
+      "text": "/*--------------------------------------------------------------------*\\\n Transform the distance point from root coords to the coords\n local to the selected item.\n\\*--------------------------------------------------------------------*/\n status = ProAsmcomppathTrfGet(&comp_path, PRO_B_FALSE, transform);\n TEST_CALL_REPORT(\"ProAsmcomppathTrfGet()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);\n ProUtilPointTrans(transform, point, local_point);",
+      "apiTokens": [
+        "pro_b_false",
+        "pro_tk_no_error",
+        "proasmcomppathtrfget",
+        "proutilpointmindist",
+        "proutilpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 72,
+      "title": "UtilGeom.c",
+      "startLine": 726,
+      "endLine": 732,
+      "text": "/*--------------------------------------------------------------------*\\\n Calculate the mininum distance\n \\*--------------------------------------------------------------------*/\n status = ProSelectionModelitemGet(*item, &model_item);\n TEST_CALL_REPORT(\"ProSelectionModelitemGet()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionmodelitemget",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 73,
+      "title": "UtilGeom.c",
+      "startLine": 733,
+      "endLine": 744,
+      "text": "switch(model_item.type)\n {\n case PRO_EDGE :\n/*--------------------------------------------------------------------*\\\n Calculate the value of \"t\" for the nearest point on the edge\n \\*--------------------------------------------------------------------*/\n status = ProEdgeInit((ProSolid)model_item.owner, model_item.id, &p_edge);\n TEST_CALL_REPORT(\"ProEdgeInit()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);\n if (status!= PRO_TK_NO_ERROR)\n return (1);",
+      "apiTokens": [
+        "pro_edge",
+        "pro_tk_no_error",
+        "proedgeinit",
+        "prosolid",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 74,
+      "title": "UtilGeom.c",
+      "startLine": 745,
+      "endLine": 750,
+      "text": "status = ProEdgeParamEval(p_edge, local_point, &t);\n TEST_CALL_REPORT(\"ProEdgeParamEval()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);\n if (status!= PRO_TK_NO_ERROR)\n return (1);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proedgeparameval",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 75,
+      "title": "UtilGeom.c",
+      "startLine": 751,
+      "endLine": 760,
+      "text": "/*--------------------------------------------------------------------*\\\n Calculate the location for that \"t\" value.\n \\*--------------------------------------------------------------------*/\n status = ProEdgeXyzdataEval(p_edge, t,\n closest, NULL, NULL, NULL);\n TEST_CALL_REPORT(\"ProEdgeXyzdataEval()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR );\n if (status!= PRO_TK_NO_ERROR)\n return (1);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proedgexyzdataeval",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 76,
+      "title": "UtilGeom.c",
+      "startLine": 761,
+      "endLine": 774,
+      "text": "break;\n case PRO_CURVE :\n /*--------------------------------------------------------------------*\\\n Calculate the value of \"t\" for the nearest point on the curve\n\\*--------------------------------------------------------------------*/\n status = ProCurveInit((ProSolid)model_item.owner,model_item.id,&p_curve);\n if (status!= PRO_TK_NO_ERROR)\n return (1);\n status = ProCurveParamEval(p_curve, local_point, &t);\n TEST_CALL_REPORT(\"ProCurveParamEval()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);\n if (status!= PRO_TK_NO_ERROR)\n return (1);",
+      "apiTokens": [
+        "pro_curve",
+        "pro_tk_no_error",
+        "procurveinit",
+        "procurveparameval",
+        "prosolid",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 77,
+      "title": "UtilGeom.c",
+      "startLine": 775,
+      "endLine": 786,
+      "text": "/*--------------------------------------------------------------------*\\\n Calculate the location for that \"t\" value.\n\\*--------------------------------------------------------------------*/\n status = ProCurveInit((ProSolid)model_item.owner,model_item.id,&p_curve);\n if (status!= PRO_TK_NO_ERROR)\n return (1);\n status = ProCurveXyzdataEval(p_curve, t,closest, NULL, NULL);\n TEST_CALL_REPORT(\"ProCurveXyzdataEval()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR );\n if (status!= PRO_TK_NO_ERROR)\n return (1);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "procurveinit",
+        "procurvexyzdataeval",
+        "prosolid",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 78,
+      "title": "UtilGeom.c",
+      "startLine": 787,
+      "endLine": 795,
+      "text": "break;\n case PRO_SURFACE :\n status = ProSurfaceInit(model_item.owner, model_item.id,\n &p_surface);\n TEST_CALL_REPORT(\"ProSurfaceInit()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);\n if (status!= PRO_TK_NO_ERROR)\n return (1);",
+      "apiTokens": [
+        "pro_surface",
+        "pro_tk_no_error",
+        "prosurfaceinit",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 79,
+      "title": "UtilGeom.c",
+      "startLine": 796,
+      "endLine": 806,
+      "text": "/*--------------------------------------------------------------------*\\\n Calculate the value of \"u\" and \"v\" for the nearest point on\n the surface\n\\*--------------------------------------------------------------------*/\n status = ProSurfaceParamEval((ProSolid)model_item.owner,\n p_surface, local_point, uv);\n TEST_CALL_REPORT(\"ProSurfaceParamEval()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);\n if (status!= PRO_TK_NO_ERROR)\n return (1);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosolid",
+        "prosurfaceparameval",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 80,
+      "title": "UtilGeom.c",
+      "startLine": 807,
+      "endLine": 816,
+      "text": "/*--------------------------------------------------------------------*\\\n Calculate the location for that \"uv\" value.\n\\*--------------------------------------------------------------------*/\n status = ProSurfaceXyzdataEval(p_surface, uv,\n closest, NULL, NULL, NULL);\n TEST_CALL_REPORT(\"ProSurfaceXyzdataEval()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR );\n if (status!= PRO_TK_NO_ERROR)\n return (1);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "prosurfacexyzdataeval",
+        "proutilpointmindist"
+      ]
+    },
+    {
+      "chunkIndex": 81,
+      "title": "UtilGeom.c",
+      "startLine": 817,
+      "endLine": 821,
+      "text": "break;\n default :\n return(1);\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 82,
+      "title": "UtilGeom.c",
+      "startLine": 822,
+      "endLine": 829,
+      "text": "/*--------------------------------------------------------------------*\\\n Transform the closest point back to root coordinates\n\\*--------------------------------------------------------------------*/\n status = ProAsmcomppathTrfGet(&comp_path, PRO_B_TRUE, transform);\n TEST_CALL_REPORT(\"ProAsmcomppathTrfGet()\", \"ProUtilPointMindist()\",\n status, status != PRO_TK_NO_ERROR);\n ProUtilPointTrans(transform, closest, closest);",
+      "apiTokens": [
+        "pro_b_true",
+        "pro_tk_no_error",
+        "proasmcomppathtrfget",
+        "proutilpointmindist",
+        "proutilpointtrans"
+      ]
+    },
+    {
+      "chunkIndex": 83,
+      "title": "UtilGeom.c",
+      "startLine": 830,
+      "endLine": 831,
+      "text": "*distance = ProUtilPointsDist(point, closest);",
+      "apiTokens": [
+        "proutilpointsdist"
+      ]
+    },
+    {
+      "chunkIndex": 84,
+      "title": "UtilGeom.c",
+      "startLine": 832,
+      "endLine": 834,
+      "text": "return(0);\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 85,
+      "title": "UtilGeom.c",
+      "startLine": 835,
+      "endLine": 855,
+      "text": "/*===========================================================================*\\\n Function : ProTestGeometryAtPoint\n Purpose : find what geometry a point is on\n \\*===========================================================================*/\nint ProTestGeometryAtPoint(ProAppData app_data, int b)\n{\n Pro3dPnt pnt;\n ProMdl model = ((ProMdl*)app_data)[0];\n ProPart part;\n int i,p_count,edge_no=0,minId,k,l;\n ProSelection *p_sel_arr, select;\n ProError status;\n FILE *fp;\n ProCharLine fname;\n ProModelitem mod_item;\n ProUvParam uv_par;\n double uvpTemp;\n ProMdlType mdltype;\n edgeInfo *edgeInfoCollect;\n edgeInfo edgeInfo_indv;",
+      "apiTokens": [
+        "pro3dpnt",
+        "proappdata",
+        "procharline",
+        "proerror",
+        "promdl",
+        "promdltype",
+        "promodelitem",
+        "propart",
+        "proselection",
+        "protestgeometryatpoint",
+        "prouvparam"
+      ]
+    },
+    {
+      "chunkIndex": 86,
+      "title": "UtilGeom.c",
+      "startLine": 856,
+      "endLine": 862,
+      "text": "/*--------------------------------------------------------------------*\\\n Find out the model type\n \\*--------------------------------------------------------------------*/\n status = ProMdlTypeGet(model, &mdltype);\n TEST_CALL_REPORT(\"ProMdlTypeGet()\", \"ProTestGeometryAtPoint()\",\n status, status != PRO_TK_NO_ERROR );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "promdltypeget",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 87,
+      "title": "UtilGeom.c",
+      "startLine": 863,
+      "endLine": 868,
+      "text": "if (mdltype!=PRO_MDL_PART)\n {\n\tProUtilMsgPrint(\"gen\", \"TEST %0s\", \"This function works on part only\");\n\treturn (0);\n }",
+      "apiTokens": [
+        "pro_mdl_part",
+        "proutilmsgprint"
+      ]
+    },
+    {
+      "chunkIndex": 88,
+      "title": "UtilGeom.c",
+      "startLine": 869,
+      "endLine": 873,
+      "text": "part = (ProPart)model;\n ProUtilMsgPrint(\"gen\", \"TEST %0s\", \"Enter X coordinate:\");\n if (ProUtilDoubleGet(NULL, NULL, &pnt[0])==0)\n return (0);",
+      "apiTokens": [
+        "propart",
+        "proutildoubleget",
+        "proutilmsgprint"
+      ]
+    },
+    {
+      "chunkIndex": 89,
+      "title": "UtilGeom.c",
+      "startLine": 874,
+      "endLine": 877,
+      "text": "ProUtilMsgPrint(\"gen\", \"TEST %0s\", \"Enter Y coordinate:\");\n if (ProUtilDoubleGet(NULL, NULL, &pnt[1])==0)\n return (0);",
+      "apiTokens": [
+        "proutildoubleget",
+        "proutilmsgprint"
+      ]
+    },
+    {
+      "chunkIndex": 90,
+      "title": "UtilGeom.c",
+      "startLine": 878,
+      "endLine": 881,
+      "text": "ProUtilMsgPrint(\"gen\", \"TEST %0s\", \"Enter Z coordinate:\");\n if (ProUtilDoubleGet(NULL, NULL, &pnt[2])==0)\n return (0);",
+      "apiTokens": [
+        "proutildoubleget",
+        "proutilmsgprint"
+      ]
+    },
+    {
+      "chunkIndex": 91,
+      "title": "UtilGeom.c",
+      "startLine": 882,
+      "endLine": 886,
+      "text": "p_count = 0;\n status = ProGeometryAtPointFind(part, pnt, &p_sel_arr, &p_count);\n TEST_CALL_REPORT(\"ProGeometryAtPointFind()\", \"ProTestGeometryAtPoint()\",\n status, status != PRO_TK_NO_ERROR && status != PRO_TK_E_NOT_FOUND);",
+      "apiTokens": [
+        "pro_tk_e_not_found",
+        "pro_tk_no_error",
+        "progeometryatpointfind",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 92,
+      "title": "UtilGeom.c",
+      "startLine": 887,
+      "endLine": 894,
+      "text": "if ( p_count == 0 || status != PRO_TK_NO_ERROR)\n {\n ProUtilMsgPrint(\"gen\", \"TEST %0s\", \"Point does not lie on geometry\");\n\treturn (0);\n }\n else\n ProUtilMsgPrint(\"gen\", \"TEST %0s\", \"Point lies on hilighted geometry\");",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proutilmsgprint"
+      ]
+    },
+    {
+      "chunkIndex": 93,
+      "title": "UtilGeom.c",
+      "startLine": 895,
+      "endLine": 898,
+      "text": "ProTestQcrName((ProMdl*)&part, (char*)\".pgm\", fname);\n if ( (fp = PTApplsUnicodeFopen(fname,\"a\")) == NULL )\n return(-1);",
+      "apiTokens": [
+        "promdl",
+        "protestqcrname"
+      ]
+    },
+    {
+      "chunkIndex": 94,
+      "title": "UtilGeom.c",
+      "startLine": 899,
+      "endLine": 901,
+      "text": "ProTKFprintf(fp,\"Point %0.2lf, %0.2lf, %0.2lf lies on the following geometry:\\n\",\n pnt[0],pnt[1],pnt[2]);",
+      "apiTokens": [
+        "protkfprintf"
+      ]
+    },
+    {
+      "chunkIndex": 95,
+      "title": "UtilGeom.c",
+      "startLine": 902,
+      "endLine": 905,
+      "text": "status = ProArrayAlloc (0, sizeof(edgeInfo), 1, (ProArray*)&edgeInfoCollect);\n TEST_CALL_REPORT(\"ProArrayAlloc()\",\n \"ProTestGeometryAtPoint()\", status, status != PRO_TK_NO_ERROR );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proarray",
+        "proarrayalloc",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 96,
+      "title": "UtilGeom.c",
+      "startLine": 906,
+      "endLine": 908,
+      "text": "for (i=0; i<p_count; i++)\n {",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 97,
+      "title": "UtilGeom.c",
+      "startLine": 909,
+      "endLine": 912,
+      "text": "status = ProSelectionModelitemGet(p_sel_arr[i], &mod_item);\n TEST_CALL_REPORT(\"ProSelectionModelitemGet()\",\n \"ProTestGeometryAtPoint()\", status, status != PRO_TK_NO_ERROR );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionmodelitemget",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 98,
+      "title": "UtilGeom.c",
+      "startLine": 913,
+      "endLine": 916,
+      "text": "status = ProSelectionAlloc(NULL, &mod_item, &select);\n TEST_CALL_REPORT(\"ProSelectionAlloc()\", \"ProTestGeometryAtPoint()\",\n status, status != PRO_TK_NO_ERROR );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionalloc",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 99,
+      "title": "UtilGeom.c",
+      "startLine": 917,
+      "endLine": 920,
+      "text": "status = ProSelectionHighlight(select, PRO_COLOR_HIGHLITE);\n TEST_CALL_REPORT(\"ProSelectionHighlight()\", \"ProTestGeometryAtPoint()\",\n status, status != PRO_TK_NO_ERROR );",
+      "apiTokens": [
+        "pro_color_highlite",
+        "pro_tk_no_error",
+        "proselectionhighlight",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 100,
+      "title": "UtilGeom.c",
+      "startLine": 921,
+      "endLine": 924,
+      "text": "status = ProSelectionUvParamGet(p_sel_arr[i], uv_par);\n TEST_CALL_REPORT(\"ProSelectionUvParamGet()\",\n \"ProTestGeometryAtPoint()\", status, status != PRO_TK_NO_ERROR );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionuvparamget",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 101,
+      "title": "UtilGeom.c",
+      "startLine": 925,
+      "endLine": 932,
+      "text": "if ( mod_item.type == PRO_EDGE )\n {\n edgeInfo_indv.edgeId =mod_item.id;\n edgeInfo_indv.uvparam =uv_par[0];\n ProArrayObjectAdd ((ProArray*)&edgeInfoCollect, edge_no, 1, &edgeInfo_indv);\n edge_no++;\n }",
+      "apiTokens": [
+        "pro_edge",
+        "proarray",
+        "proarrayobjectadd"
+      ]
+    },
+    {
+      "chunkIndex": 102,
+      "title": "UtilGeom.c",
+      "startLine": 933,
+      "endLine": 938,
+      "text": "else\n {\n ProTKFprintf(fp,\"\\tPRO_SURFACE Id [%d] UV parameters: %0.2lf, %0.2lf\\n\",\n mod_item.id,uv_par[0],uv_par[1]);\n }",
+      "apiTokens": [
+        "protkfprintf"
+      ]
+    },
+    {
+      "chunkIndex": 103,
+      "title": "UtilGeom.c",
+      "startLine": 939,
+      "endLine": 940,
+      "text": "}",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 104,
+      "title": "UtilGeom.c",
+      "startLine": 941,
+      "endLine": 954,
+      "text": "if ( mod_item.type == PRO_EDGE )\n {\n if(edge_no>0)\n {\n for (k=0; k<=edge_no-1; k++)\n {\n for (l=k+1; l<edge_no; l++)\n {\n if ( edgeInfoCollect[k].edgeId > edgeInfoCollect[l].edgeId)\n {\n minId =edgeInfoCollect[k].edgeId;\n edgeInfoCollect[k].edgeId = edgeInfoCollect[l].edgeId;\n edgeInfoCollect[l].edgeId = minId;",
+      "apiTokens": [
+        "pro_edge"
+      ]
+    },
+    {
+      "chunkIndex": 105,
+      "title": "UtilGeom.c",
+      "startLine": 955,
+      "endLine": 961,
+      "text": "uvpTemp = edgeInfoCollect[k].uvparam;\n edgeInfoCollect[k].uvparam = edgeInfoCollect[l].uvparam;\n edgeInfoCollect[l].uvparam = uvpTemp;\n }\n }\n }",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 106,
+      "title": "UtilGeom.c",
+      "startLine": 962,
+      "endLine": 964,
+      "text": "for (k=0; k<=edge_no-1; k++)\n {",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 107,
+      "title": "UtilGeom.c",
+      "startLine": 965,
+      "endLine": 974,
+      "text": "ProTKFprintf(fp, \"\\tPRO_EDGE Id[%d] T parameter: %0.2lf\\n\",edgeInfoCollect[k].edgeId,edgeInfoCollect[k].uvparam);\n }\n }\n else\n {\n ProTKFprintf(fp, \"\\tPRO_EDGE Id[%d] T parameter: %0.2lf\\n\",edgeInfoCollect[0].edgeId, edgeInfoCollect[0].uvparam);\n ProTKFprintf(fp, \"\\n\");\n }\n }",
+      "apiTokens": [
+        "protkfprintf"
+      ]
+    },
+    {
+      "chunkIndex": 108,
+      "title": "UtilGeom.c",
+      "startLine": 975,
+      "endLine": 980,
+      "text": "for ( i = 0; i < p_count; i++ )\n {\n\tstatus = ProSelectionFree(&p_sel_arr[i]);\n TEST_CALL_REPORT(\"ProSelectionFree()\", \"ProTestGeometryAtPoint()\",\n status, status != PRO_TK_NO_ERROR );",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proselectionfree",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 109,
+      "title": "UtilGeom.c",
+      "startLine": 981,
+      "endLine": 986,
+      "text": "}\n status = ProArrayFree( (ProArray *) &p_sel_arr );\n TEST_CALL_REPORT(\"ProArrayFree()\", \"ProTestGeometryAtPoint()\",\n status, status != PRO_TK_NO_ERROR );\n fclose(fp);",
+      "apiTokens": [
+        "pro_tk_no_error",
+        "proarray",
+        "proarrayfree",
+        "protestgeometryatpoint"
+      ]
+    },
+    {
+      "chunkIndex": 110,
+      "title": "UtilGeom.c",
+      "startLine": 987,
+      "endLine": 989,
+      "text": "return(0);\n }",
+      "apiTokens": []
+    }
+  ]
+}

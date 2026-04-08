@@ -1,0 +1,160 @@
+<html>
+<head>
+<title>UtilMessage.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+/*--------------------------------------------------------------------*\
+Pro/TOOLKIT includes
+\*--------------------------------------------------------------------*/
+#include &lt;ProToolkit.h>
+<a name="anchor-2"></a>#include &lt;ProMessage.h>
+#include &lt;ProUtil.h>
+
+/*--------------------------------------------------------------------*\
+System includes
+<a name="anchor-3"></a>\*--------------------------------------------------------------------*/
+#include &lt;stdarg.h>
+
+/*--------------------------------------------------------------------*\
+Application includes
+<a name="anchor-4"></a>\*--------------------------------------------------------------------*/
+#include &quot;UtilMessage.h&quot;
+#include &quot;UtilString.h&quot;
+
+/*====================================================================*\
+<a name="anchor-5"></a>    FUNCTION :  ProUtilMsgPrint()
+    PURPOSE  :  Generalized form of ProMessageDisplay()
+\*====================================================================*/
+void ProUtilMsgPrint(
+    const char *ftype,
+<a name="anchor-6"></a>    const char *title,
+    ...)
+{
+    int i;
+    char file[PRO_NAME_SIZE];
+<a name="anchor-7"></a>    wchar_t wstr[PRO_NAME_SIZE];
+    void *a[10];
+    va_list ap;
+
+    ProUtilstrcpy(file, (const char *)ftype);
+<a name="anchor-8"></a>    ProUtilstrcat(file,&quot;_msg.txt&quot;);
+
+    va_start(ap, title);
+    for(i=0;i&lt;10;i++)
+	a[i] = va_arg(ap, void*);
+<a name="anchor-9"></a>
+    ProMessageDisplay(ProStringToWstring(wstr, file),
+		 (char*)title,
+		 a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9]);
+    va_end(ap);
+<a name="anchor-10"></a>}
+
+/*====================================================================*\
+    FUNCTION :  ProUtilYesnoGet()
+    PURPOSE  :  Ask for a yes/no answer from the user.
+<a name="anchor-11"></a>\*====================================================================*/
+int ProUtilYesnoGet(
+    char *def)      /* INPUT : default answer */
+                    /* Return: 1 = yes, 0 = no */
+{
+<a name="anchor-12"></a>    wchar_t wreply[4];
+    char reply[4];
+
+    while(1==1)
+    {
+<a name="anchor-13"></a>        if(ProMessageStringRead(4, wreply))
+            ProUtilstrcpy(reply,(const char *) def);
+        else
+            ProWstringToString(reply,wreply);
+        ProUtilStringUpper(reply,reply);
+<a name="anchor-14"></a>        if(reply[0] == 'Y')
+            return(1);
+        if(reply[0] == 'N')
+            return(0);
+        ProUtilMsgPrint(&quot;gen&quot;,&quot;UTIL Please answer Y or N : &quot;);
+<a name="anchor-15"></a>    }
+    return (0);
+}
+
+/*====================================================================*\
+<a name="anchor-16"></a>    FUNCTION :	ProUtilIntGet()
+    PURPOSE  :	Read a integer from the keyboard, given a default
+\*====================================================================*/
+int ProUtilIntGet(
+    int range[2],	/* I - Min and Max values */
+<a name="anchor-17"></a>    int *def,		/* I - Default value - if NULL, default is QUIT */
+    int *input)		/* O - The value read */
+			/* Return 1 - a value was read,
+				  0 - default was NULL and a &lt;CR> was entered */
+{
+<a name="anchor-18"></a>    int i;
+
+    if(ProMessageIntegerRead(range, &amp;i))
+    {
+	if(def == NULL)
+<a name="anchor-19"></a>	    return(0);
+
+	*input = *def;
+	return(1);
+    }
+<a name="anchor-20"></a>
+    *input = i;
+    return(1);
+}
+
+<a name="anchor-21"></a>/*====================================================================*\
+    FUNCTION :	ProUtilDoubleGet()
+    PURPOSE  :	Read a double from the keyboard, given a default
+\*====================================================================*/
+int ProUtilDoubleGet(
+<a name="anchor-22"></a>    double range[2],	/* I - Min and Max values */
+    double *def,	/* I - Default value - if NULL, default is QUIT */
+    double *input)	/* O - The value read */
+			/* Return 1 - a value was read,
+				  0 - default was NULL and a &lt;CR> was entered */
+<a name="anchor-23"></a>{
+    double d;
+
+    if(ProMessageDoubleRead(range, &amp;d)!=0)
+    {
+<a name="anchor-24"></a>	if(def == NULL)
+	    return(0);
+
+	*input = *def;
+	return(1);
+<a name="anchor-25"></a>    }
+
+    *input = d;
+    return(1);
+}
+<a name="anchor-26"></a>
+
+/*====================================================================*\
+FUNCTION :  ProUtilStringGet
+PURPOSE  :  Read a string from the keyboard, given a default
+<a name="anchor-27"></a>\*====================================================================*/
+int ProUtilStringGet(wchar_t *p_wstr, wchar_t *p_default,  int max_len)
+{
+    wchar_t str[PRO_PATH_SIZE];
+
+<a name="anchor-28"></a>    if(ProMessageStringRead(max_len, str)!=0)
+    {
+        if (p_default == NULL)
+    	    return (0);
+	
+<a name="anchor-29"></a>    	ProUtilWstrcpy(p_wstr, p_default);
+	return (1);
+    }
+    
+    ProUtilWstrcpy(p_wstr, str);
+<a name="anchor-30"></a>    return (1);
+}
+</pre>
+</body>
+</html>

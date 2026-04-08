@@ -1,0 +1,87 @@
+<html>
+<head>
+<title>UgModelDelete.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+/*-------------------------- Pro/Toolkit includes ---------------------------*/
+#include &lt;ProToolkit.h>
+#include &lt;ProMdl.h>
+#include &lt;ProCsys.h>
+<a name="anchor-2"></a>
+/*-------------------------- Application includes ---------------------------*/
+#include &lt;TestError.h>
+
+
+<a name="anchor-3"></a>
+/*================================================================*\
+FUNCTION  : UserModelDelete
+PURPOSE   : Deletes a model from the current drawing-type object.
+\*================================================================*/
+<a name="anchor-4"></a>int UserModelDelete ()
+{
+    int                 status;
+    ProCharLine 	astr;
+    ProFamilyMdlName      wname;
+<a name="anchor-5"></a>    ProMdlType		type;
+    ProMdl 		p_draw, p_model;    
+    char		name[PRO_FAMILY_MDLNAME_SIZE];
+    ProFileName WMSGFIL = {'m','s','g','_','u','g','d','w','g','.','t','x','t','\0'};
+    ProError err;
+<a name="anchor-6"></a>
+    /*------------------------------------------------------------*\
+      Get the current model
+    \*------------------------------------------------------------*/
+    err = ProMdlCurrentGet(&amp;p_draw);
+<a name="anchor-7"></a>    ERROR_CHECK(&quot;UserModelDelete&quot;,&quot;ProMdlCurrentGet&quot;,err);
+    if (err != PRO_TK_NO_ERROR) return(err);
+
+    /*------------------------------------------------------------*\
+      Get the name and type of the model to add.
+<a name="anchor-8"></a>    \*------------------------------------------------------------*/
+    status = UserUtilNameTypeGet(WMSGFIL, wname, &amp;type );
+    ERROR_CHECK(&quot;UserModelDelete&quot;,&quot;UserUtilNameTypeGet&quot;,status);
+    if (status != PRO_TK_NO_ERROR) return(status);
+
+<a name="anchor-9"></a>    /*------------------------------------------------------------*\
+      Retrieve the specified object into memory.
+    \*------------------------------------------------------------*/
+    err = ProMdlnameRetrieve(wname, (ProMdlfileType)type, (&amp;p_model));
+    ERROR_CHECK(&quot;UserModelDelete&quot;,&quot;ProMdlnameRetrieve&quot;,err);
+<a name="anchor-10"></a>    if (err != PRO_TK_NO_ERROR) return(err);
+
+    /*------------------------------------------------------------*\
+      Delete the model from the current drawing-type object.
+    \*------------------------------------------------------------*/
+<a name="anchor-11"></a>    err = ProDrawingSolidDelete ((ProDrawing)p_draw, 
+					  (ProSolid)p_model);
+    ERROR_CHECK(&quot;UserModelDelete&quot;,&quot;ProDrawingSolidDelete&quot;, err);
+
+    /*------------------------------------------------------------*\
+<a name="anchor-12"></a>      Print a message in the message window
+    \*------------------------------------------------------------*/
+    if (PRO_TK_NO_ERROR == err)
+      {
+	ProWstringToString(name, wname);
+<a name="anchor-13"></a>	ProTKSprintf(astr, &quot;Model %s has been deleted from drawing&quot;, name);
+	err = ProMessageDisplay (WMSGFIL,&quot;USER %0s&quot;, astr);
+	ERROR_CHECK(&quot;UserModelDelete&quot;,&quot;ProMessageDisplay&quot;,err);
+	return (PRO_TK_NO_ERROR);
+      }
+<a name="anchor-14"></a>    else
+      {
+	ProTKSprintf(astr, &quot;Error %d in UserModelDelete&quot;, err);
+        err = ProMessageDisplay (WMSGFIL,&quot;USER %0s&quot;, astr);
+        ERROR_CHECK(&quot;UserModelDelete&quot;,&quot;ProMessageDisplay&quot;,err);
+<a name="anchor-15"></a>        return (PRO_TK_GENERAL_ERROR);
+      }
+}
+
+</pre>
+</body>
+</html>

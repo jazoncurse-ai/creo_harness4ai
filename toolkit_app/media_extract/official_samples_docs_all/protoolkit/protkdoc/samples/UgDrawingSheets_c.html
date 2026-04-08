@@ -1,0 +1,87 @@
+<html>
+<head>
+<title>UgDrawingSheets.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>#include &lt;ProToolkit.h>
+#include &lt;ProDrawing.h>
+#include &lt;PTApplsUnicodeUtils.h>
+
+/*====================================================================*\ 
+<a name="anchor-2"></a>FUNCTION : UsrListSheets() 
+PURPOSE  : Command to list sheet info in an information window 
+\*====================================================================*/ 
+int UsrListSheets()
+{
+<a name="anchor-3"></a>  ProDrawing drawing; 
+  int n_sheets, sheet;
+  ProName wformat;
+  ProCharName format;
+  ProUnititem units;
+<a name="anchor-4"></a>  double width;
+  double height;
+  char unit [PRO_NAME_SIZE];
+  FILE *fp;
+  ProName wfname;
+<a name="anchor-5"></a>  char *fname = &quot;sheets.txt&quot;;
+
+/*--------------------------------------------------------------------*\ 
+    Open a text file to contain the information to be displayed 
+\*--------------------------------------------------------------------*/ 
+<a name="anchor-6"></a>    fp = PTApplsUnicodeFopen(fname, &quot;w&quot;);
+
+/*--------------------------------------------------------------------*\ 
+    Get the current drawing 
+\*--------------------------------------------------------------------*/ 
+<a name="anchor-7"></a>    ProMdlCurrentGet((ProMdl*)&amp;drawing);
+
+/*--------------------------------------------------------------------*\ 
+    Get the number of sheets 
+\*--------------------------------------------------------------------*/ 
+<a name="anchor-8"></a>    ProDrawingSheetsCount(drawing, &amp;n_sheets);
+    for(sheet=1;sheet&lt;=n_sheets;sheet++)
+      { 
+/*--------------------------------------------------------------------*\ 
+	  Get the drawing sheet size etc. 
+<a name="anchor-9"></a>\*--------------------------------------------------------------------*/ 
+	ProDrawingSheetSizeGet (drawing, sheet, NULL,
+				&amp;width, &amp;height);
+
+	ProDrawingSheetUnitsGet (drawing, sheet, &amp;units);
+<a name="anchor-10"></a>
+/*--------------------------------------------------------------------*\ 
+        Get the format used, if any 
+\*--------------------------------------------------------------------*/ 
+        if (ProDrawingFormatGet(drawing, sheet, wformat) == PRO_TK_NO_ERROR)
+<a name="anchor-11"></a>	  ProWstringToString(format, wformat);
+         else
+             strcpy(format,&quot;(NONE)&quot;);
+
+/*--------------------------------------------------------------------*\ 
+<a name="anchor-12"></a>        Print the information to the text file 
+\*--------------------------------------------------------------------*/ 
+	ProWstringToString (unit, units.name); 
+
+	ProTKFprintf(fp,&quot;Sheet %d\n&quot;, sheet);
+<a name="anchor-13"></a>	ProTKFprintf(fp,&quot;    Width  : %lf %s\n&quot;, width, unit);
+	ProTKFprintf(fp,&quot;    Height : %lf %s\n&quot;, height, unit);
+	ProTKFprintf(fp,&quot;    Format : %s\n&quot;, format);
+      }
+
+<a name="anchor-14"></a>/*--------------------------------------------------------------------*\ 
+    Close the file, and display it 
+\*--------------------------------------------------------------------*/ 
+    fclose(fp);
+    ProStringToWstring(wfname, fname);
+<a name="anchor-15"></a>    ProInfoWindowDisplay(wfname, NULL, NULL);
+
+    return 0;
+ } 
+</pre>
+</body>
+</html>

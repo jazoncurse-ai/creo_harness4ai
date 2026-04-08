@@ -90,24 +90,119 @@ Future agents should treat sketch-first protrusion on newly created datum planes
 
 - `create_plane_sketch_extrude`
   Use when the user wants:
-  create new reference planes first, then sketch on the new plane, then extrude.
+  create one new placement plane first, then sketch on that new plane, then extrude using an existing orientation reference plane.
   Queue form:
   `action=create_plane_sketch_extrude;profile=rectangle;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W};height={H}`
   Semantics:
   1. create the placement datum plane from `reference`
-  2. create the orientation datum plane from `orient_reference`
-  3. create the sketch on those new planes
+  2. use `orient_reference` directly as the sketch orientation reference
+  3. create the sketch on the new placement plane
   4. extrude the sketch into a protrusion
   Current stable profile:
   `profile=rectangle`
   Official basis:
   `UgDatumCreate.c`, `TestDtmPln.c`, `UgSktFirstFeatureCreate.c`, `SketchFeatureCreate.c`, `TestExtrude.c`
 
+- `create_plane_sketch_extrude_cut`
+  Use when the user wants:
+  create one new placement plane first, then sketch on that new plane, then remove material with an extrude cut using an existing orientation reference plane.
+  Queue form:
+  `action=create_plane_sketch_extrude_cut;profile=rectangle;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W};height={H};direction={side_one|side_two};material_side={side_one|side_two}`
+  Semantics:
+  1. create the placement datum plane from `reference`
+  2. use `orient_reference` directly as the sketch orientation reference
+  3. create the sketch on the new placement plane
+  4. extrude the sketch as a material-removing cut
+  5. `direction` controls blind depth direction
+  6. `material_side` controls which side of the closed loop is removed
+  Current stable profile:
+  `profile=rectangle`
+  Default cut-region rule:
+  keep `material_side` on the closed-sketch interior unless an explicit override is required
+  Official basis:
+  `UgDatumCreate.c`, `TestDtmPln.c`, `SketchFeatureCreate.c`, `TestExtrude.c`, `UgSktExtrusionCut.c`
+
+- `create_plane_sketch_extrude_json`
+  Use when the user wants:
+  create one new placement plane first, then extrude a custom LLM-generated 2D B-rep profile using an existing orientation reference plane.
+  Queue form:
+  `action=create_plane_sketch_extrude_json;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};height={H};profile_json_file={abs_path}`
+  Semantics:
+  1. load `profile_json_file`
+  2. validate `brep-2d.v1`
+  3. create the placement datum plane
+  4. use `orient_reference` directly as the sketch orientation reference
+  5. convert topology into section entities
+  6. run the fixed sketch pipeline
+  7. extrude the resulting sketch
+  Current stable profile-json baseline:
+  outer loop only, line edges only
+  Official basis:
+  `UgDatumCreate.c`, `TestDtmPln.c`, `SketchFeatureCreate.c`, `TestExtrude.c`
+
+- `create_plane_sketch_extrude_cut_json`
+  Use when the user wants:
+  create one new placement plane first, then remove material using a custom LLM-generated 2D B-rep profile and an existing orientation reference plane.
+  Queue form:
+  `action=create_plane_sketch_extrude_cut_json;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};height={H};profile_json_file={abs_path};direction={side_one|side_two};material_side={side_one|side_two}`
+  Semantics:
+  1. load `profile_json_file`
+  2. validate `brep-2d.v1`
+  3. create the placement datum plane
+  4. use `orient_reference` directly as the sketch orientation reference
+  5. convert topology into section entities
+  6. run the fixed sketch pipeline
+  7. extrude-cut the resulting sketch with blind depth
+  8. `direction` controls blind depth direction
+  9. `material_side` controls which side of the closed loop is removed
+  Current stable profile-json baseline:
+  outer loop only, line edges only
+  Default cut-region rule:
+  keep `material_side` on the closed-sketch interior unless an explicit override is required
+  Official basis:
+  `UgDatumCreate.c`, `TestDtmPln.c`, `SketchFeatureCreate.c`, `TestExtrude.c`, `UgSktExtrusionCut.c`
+
 - `create_block_on_new_planes`
   Compatibility alias for the same rectangle route.
   Future agents should prefer `create_plane_sketch_extrude`.
 
 ## Sketch Interface Contract
+
+Profile builders now share a 2D B-rep topology core:
+
+- `vertices`
+- `edges`
+- `loops`
+- `profile`
+
+Current stable edge kind:
+
+- `line`
+
+Agent/LLM rule:
+
+1. decide or generate bounded 2D profile topology
+2. let the bridge convert topology to Creo section entities
+3. always reuse the fixed sketch pipeline for projection, autodim, regenerate, write-back, and redefine
+
+Preferred contract:
+
+- `profile_json.version = "brep-2d.v1"`
+- `profile_json.units = "mm"`
+- `profile_json.vertices = [{ "id": "v1", "x": ..., "y": ... }]`
+- `profile_json.edges = [{ "id": "e1", "kind": "line", "start": "v1", "end": "v2" }]`
+- `profile_json.loops = [{ "id": "outer", "edge_ids": ["e1","e2","e3","e4"] }]`
+- `profile_json.profile.outer_loop = "outer"`
+
+Current bridge baseline:
+
+- outer closed loop only
+- line edges only
+- one profile per sketch
+
+The LLM should generate topology, not raw Creo API call sequences.
+
+Future custom shapes should extend this topology layer, not create a new sketch submission path.
 
 Future agents should treat standalone sketch creation as a separate packaged capability, not as an accidental side-effect of extrusion:
 

@@ -34,7 +34,19 @@ Only include interfaces that are already wired into the bridge or explicitly pre
 ### Sketch-first protrusion on new planes
 
 - `action=create_plane_sketch_extrude;profile=rectangle;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W};height={H};`
+- `action=create_plane_sketch_extrude_cut;profile=rectangle;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W};height={H};direction={side_one|side_two};material_side={side_one|side_two};`
+- `action=create_plane_sketch_extrude_json;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};height={H};profile_json_file={abs_path};`
+- `action=create_plane_sketch_extrude_cut_json;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};height={H};profile_json_file={abs_path};direction={side_one|side_two};material_side={side_one|side_two};`
 - `action=create_block_on_new_planes;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W};height={H};`
+
+### Cut-region defaults
+
+- `direction`
+  Controls the blind-cut depth direction.
+- `material_side`
+  Controls which side of the closed sketch loop is removed.
+- Packaged default:
+  `material_side` stays on the closed-sketch interior side unless a caller explicitly overrides it.
 
 ### Secondary features
 

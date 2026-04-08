@@ -15,6 +15,11 @@ Only keep procedures that have been run successfully in Creo and confirmed with 
 - `2026-04-03_creo_toolkit_current_interface_catalog.md`
 - `2026-04-03_creo_toolkit_successful_plane_rectangle_sketch_interface.md`
 - `2026-04-03_creo_toolkit_mandatory_sketch_stability_rule.md`
+- `2026-04-07_creo_toolkit_plane_sketch_extrude_cut_interface.md`
+- `2026-04-07_creo_toolkit_plane_sketch_extrude_cut_json_interface.md`
+- `2026-04-07_creo_toolkit_projection_follows_active_sketch_plane_rule.md`
+- `2026-04-07_creo_toolkit_cut_region_interior_rule.md`
+- `2026-04-07_tkuse_creo10000_userguide_anchor_rules.md`
 
 ## Project Rules
 
@@ -26,3 +31,6 @@ Only keep procedures that have been run successfully in Creo and confirmed with 
 - If no matching official sample structure is identified, do not improvise the element tree or creation flow in the main execution path.
 - Prefer stable rollback over speculative implementation when a path is not yet aligned to an official sample.
 - All sketch-stage work must follow the mandatory sketch stability rule before any profile geometry is committed.
+- For both packaged protrusion and packaged cut interfaces, projection references must be chosen relative to the active sketch plane and its orientation reference; never hard-code a global fallback plane without checking whether it is valid for the current sketch plane.
+- For packaged cut interfaces, `direction` and `material_side` are separate controls. Default cut direction may vary by face/reference, but default cut region must remain the interior of the closed sketch unless an explicit override is requested.
+- `tkuse_Creo10000.pdf` is the project-level userguide anchor for sketch, extrude/cut dependency rules, and round element-tree rules; sample pages should be used as implementation examples under that umbrella.

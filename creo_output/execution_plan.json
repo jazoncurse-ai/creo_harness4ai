@@ -1,0 +1,86 @@
+[
+  {
+    "type": "template_dimensions",
+    "shape": "block",
+    "targetFeatureId": "",
+    "targetFeatureName": "",
+    "requestedDimensions": {
+      "shape": "block",
+      "width": 100,
+      "depth": 50,
+      "height": 20
+    },
+    "dimensionBindings": {
+      "width": "",
+      "depth": "",
+      "height": ""
+    },
+    "workflow": "Inspect active model, then write documented dimension values back to the bound feature.",
+    "apiCalls": [
+      "model.ListFeaturesByType(true)",
+      "feature.ListSubItems(pfcModelItemType.ITEM_DIMENSION)",
+      "dimension.DimValue = newValue",
+      "model.Regenerate()"
+    ],
+    "macroFallback": "cfx"
+  },
+  {
+    "type": "template_learning",
+    "shape": "block",
+    "targetFeatureId": "",
+    "targetFeatureName": "",
+    "outputs": [
+      "learned_template.json",
+      "semanticBindings"
+    ],
+    "workflow": "Read a sample Creo feature and package it as a reusable natural-language template."
+  },
+  {
+    "type": "model_tree_command_recognition",
+    "shape": "block",
+    "outputs": [
+      "model_tree_commands.json"
+    ],
+    "workflow": "Identify command candidates for every model-tree feature using feature type/subtype rules.",
+    "outputFields": [
+      "featureId",
+      "featureName",
+      "featureType",
+      "featureSubType",
+      "primaryCommand",
+      "commandCandidates"
+    ]
+  },
+  {
+    "type": "forward_rebuild_flow",
+    "shape": "block",
+    "outputs": [
+      "model_rebuild_flow.json"
+    ],
+    "workflow": "Convert recognized model-tree features into an ordered forward command flow for model regeneration.",
+    "outputFields": [
+      "step",
+      "command",
+      "featureRef",
+      "parameters",
+      "replayStatus"
+    ]
+  },
+  {
+    "type": "rebuild_flow_execution",
+    "shape": "block",
+    "outputs": [
+      "model_rebuild_execution.json",
+      "new_model_in_creo"
+    ],
+    "workflow": "Create a blank part by macro, replay feature macros by command stream, then regenerate and save.",
+    "apiCalls": [
+      "session.RunMacro(new_part_macro)",
+      "session.RunMacro(feature_macro)",
+      "model.ListFeaturesByType(true)",
+      "dimension.DimValue = newValue",
+      "model.Regenerate()",
+      "model.Save()"
+    ]
+  }
+]

@@ -1,0 +1,89 @@
+<html>
+<head>
+<title>UgModelAdd.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+/*-------------------------- Pro/Toolkit includes ---------------------------*/
+#include &lt;ProToolkit.h>
+#include &lt;ProMdl.h>
+#include &lt;ProCsys.h>
+<a name="anchor-2"></a>#include &lt;PTApplsUnicodeUtils.h>
+/*-------------------------- Application includes ---------------------------*/
+#include &lt;TestError.h>
+
+
+<a name="anchor-3"></a>
+/*--------------------------- Function Prototypes----------------------------*/
+extern ProError UserUtilNameTypeGet();
+
+/*================================================================*\
+<a name="anchor-4"></a>FUNCTION  : UserModelAdd
+PURPOSE   : Adds a model to the current drawing-type object.
+\*================================================================*/
+ProError UserModelAdd ()
+{
+<a name="anchor-5"></a>    int                 status;
+    ProFamilyMdlName    wname;
+    ProMdlType 	 	type;
+    ProMdl		p_draw, p_model;
+    ProCharLine 	astr;
+<a name="anchor-6"></a>    char		name[PRO_FAMILY_MDLNAME_SIZE];
+    ProFileName WMSGFIL = {'m','s','g','_','u','g','d','w','g','.','t','x','t','\0'};
+    ProError    err;
+
+    /*------------------------------------------------------------*\
+<a name="anchor-7"></a>      Get the current model
+    \*------------------------------------------------------------*/
+    err = ProMdlCurrentGet(&amp;p_draw);
+    ERROR_CHECK(&quot;UserModelAdd&quot;,&quot;ProMdlCurrentGet&quot;,err);
+    if (err != PRO_TK_NO_ERROR) return (err);
+<a name="anchor-8"></a>
+    /*------------------------------------------------------------*\
+      Get the name and type of the model to add.
+    \*------------------------------------------------------------*/
+    status = UserUtilNameTypeGet(WMSGFIL,wname, &amp;type );
+<a name="anchor-9"></a>    ERROR_CHECK(&quot;UserModelAdd&quot;,&quot;UserUtilNameTypeGet&quot;,status);
+    if (status != PRO_TK_NO_ERROR) return (status);
+ 
+    /*------------------------------------------------------------*\
+      Retrieve the specified object into memory.
+<a name="anchor-10"></a>    \*------------------------------------------------------------*/
+    err = ProMdlnameRetrieve(wname, (ProMdlfileType)type, (&amp;p_model));
+    ERROR_CHECK(&quot;UserModelAdd&quot;,&quot;ProMdlnameRetrieve&quot;,err);
+    if (err != PRO_TK_NO_ERROR) return (err);
+
+<a name="anchor-11"></a>    /*------------------------------------------------------------*\
+      Add it into the current drawing-type object
+    \*------------------------------------------------------------*/
+    err = ProDrawingSolidAdd ((ProDrawing)p_draw, (ProSolid)p_model);
+    ERROR_CHECK(&quot;UserModelAdd&quot;,&quot;ProDrawingSolidAdd&quot;, err);
+<a name="anchor-12"></a> 
+    /*------------------------------------------------------------*\
+      Print a message in the message window
+    \*------------------------------------------------------------*/
+    if (PRO_TK_NO_ERROR == err)
+<a name="anchor-13"></a>     {
+	ProWstringToString(name, wname);
+	ProTKSprintf(astr,&quot;Model %s has been added to drawing&quot;, name);
+	err = ProMessageDisplay (WMSGFIL,&quot;USER %0s&quot;, astr);
+	ERROR_CHECK(&quot;UserModelAdd&quot;,&quot;ProMessageDisplay&quot;,err);
+<a name="anchor-14"></a>	return (PRO_TK_NO_ERROR);
+     }
+    else 
+     {
+	ProTKSprintf(astr,&quot;Error %d in UserModelAdd&quot;, err);
+<a name="anchor-15"></a>        err = ProMessageDisplay (WMSGFIL,&quot;USER %0s&quot;, astr);
+        ERROR_CHECK(&quot;UserModelAdd&quot;,&quot;ProMessageDisplay&quot;,err);
+	return (PRO_TK_GENERAL_ERROR);
+     }
+}
+<a name="anchor-16"></a>
+</pre>
+</body>
+</html>

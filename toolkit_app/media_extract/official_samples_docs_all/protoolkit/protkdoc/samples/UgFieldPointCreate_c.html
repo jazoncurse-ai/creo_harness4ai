@@ -1,0 +1,172 @@
+<html>
+<head>
+<title>UgFieldPointCreate.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+/*---------------------- Pro/Toolkit Includes ------------------------*/
+#include &quot;ProToolkit.h&quot;
+#include &quot;ProFeature.h&quot;
+<a name="anchor-2"></a>#include &quot;ProElemId.h&quot;
+#include &quot;ProExtrude.h&quot;
+#include &quot;ProModFeat.h&quot;
+#include &quot;ProStdSection.h&quot;
+#include &quot;ProElement.h&quot;
+<a name="anchor-3"></a>#include &quot;ProElempath.h&quot;
+#include &quot;ProFeatType.h&quot;
+#include &quot;ProFeatForm.h&quot;
+#include &quot;ProSelection.h&quot;
+#include &quot;ProSection.h&quot;
+<a name="anchor-4"></a>
+#include &quot;ProDtmPnt.h&quot;
+
+#define C_LOG(a) ProTKPrintf (&quot;Status for %s is = %d\n&quot;, a, status ); \
+	ERROR_CHECK( a, &quot;UgSktExtrusionCreate.c&quot;, status );
+<a name="anchor-5"></a>
+#define C_PRINT(a) ProTKPrintf ( &quot;%s\n&quot;, a);
+
+static ProFileName message_file; 
+
+<a name="anchor-6"></a>/*---------------------- Function Prototypes -------------------------*/
+ProError ProDemoFieldPointCreate();
+
+/*------------------------- External Data ----------------------------*/
+
+<a name="anchor-7"></a>/*------------------------- Global Data -----------------------------*/
+
+/*===============================================================*\
+FUNCTION : ProDemoFieldPointCreate
+PURPOSE  : Demonstrates the creation of the Field Datum Point 
+<a name="anchor-8"></a>\*===============================================================*/
+ProError ProDemoFieldPointCreate()
+{
+  ProReference REPDEP_ref1;
+  ProErrorlist            errors;
+<a name="anchor-9"></a>  ProMdl                  model;
+  ProModelitem            model_item;
+  ProSelection            model_sel;
+  ProFeature              feature;
+  ProFeatureCreateOptions *opts = 0;
+<a name="anchor-10"></a>  ProAsmcomppath          *p_comp_path = NULL;
+  ProValue                value;
+  char                    name[PRO_NAME_SIZE];
+  ProError		    status;
+  
+<a name="anchor-11"></a>  ProElement pro_e_feature_tree;
+  ProElement pro_e_feature_type;
+  ProElement pro_e_dpoint_type;
+  ProElement pro_e_std_feature_name;
+  ProElement pro_e_dpoint_field_ref;
+<a name="anchor-12"></a>  
+  ProName 	wide_string;
+  ProValueData 	value_data;
+  ProSelection * p_select;
+  int 		n_select;
+<a name="anchor-13"></a>  ProBoolean 	is_interactive = PRO_B_TRUE;
+  
+  ProStringToWstring ( message_file, &quot;utilities.txt&quot; ); 
+  
+  /*---------------------------------------------------------------*\
+<a name="anchor-14"></a>    Populating root element PRO_E_FEATURE_TREE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_FEATURE_TREE *** &quot; );
+  status = ProElementAlloc ( PRO_E_FEATURE_TREE, &amp;pro_e_feature_tree ); 
+  C_LOG( &quot; ProElementAlloc &quot; );
+<a name="anchor-15"></a>  
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_FEATURE_TYPE 
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_FEATURE_TYPE *** &quot; );
+<a name="anchor-16"></a>  status = ProElementAlloc ( PRO_E_FEATURE_TYPE, &amp;pro_e_feature_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet(pro_e_feature_type,PRO_FEAT_DATUM_POINT);
+  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+<a name="anchor-17"></a>		pro_e_feature_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+    Populating element PRO_E_DPOINT_TYPE
+<a name="anchor-18"></a>  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DPOINT_TYPE *** &quot; );
+  status = ProElementAlloc ( PRO_E_DPOINT_TYPE, &amp;pro_e_dpoint_type );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProElementIntegerSet(pro_e_dpoint_type,PRO_DPOINT_TYPE_FIELD);
+<a name="anchor-19"></a>  C_LOG( &quot; ProElementIntegerSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+		pro_e_dpoint_type );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+<a name="anchor-20"></a>  /*---------------------------------------------------------------*\
+    Populating element PRO_E_DPOINT_TYPE
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_STD_FEATURE_NAME *** &quot; );
+  status = ProElementAlloc ( PRO_E_STD_FEATURE_NAME, 
+<a name="anchor-21"></a>		&amp;pro_e_std_feature_name ); 
+  C_LOG( &quot; ProElementAlloc &quot; );
+  ProStringToWstring ( wide_string, &quot;MY_FPNT0&quot; );
+  status = ProElementWstringSet(pro_e_std_feature_name,wide_string);
+  C_LOG( &quot; ProElementWstringSet&quot; );
+<a name="anchor-22"></a>  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+		pro_e_std_feature_name );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+
+  /*---------------------------------------------------------------*\
+<a name="anchor-23"></a>    Populating element PRO_E_DPOINT_FIELD_REF
+  \*---------------------------------------------------------------*/
+  C_PRINT( &quot; *** Processing Element PRO_E_DPOINT_FIELD_REF *** &quot; ); 
+  status = ProMessageDisplay ( message_file, &quot;Select a reference Surface&quot;);
+  C_LOG( &quot; ProMessageDisplay&quot; );
+<a name="anchor-24"></a>  ProTKPrintf ( &quot;Please select datum,surface,sldface,qltface_ID_5 type of Modelitem\n&quot;);
+  status = ProSelect ( &quot;curve,surface&quot;, 1, NULL, NULL, 
+		NULL, NULL, &amp;p_select, &amp;n_select );
+  C_LOG( &quot; ProSelect&quot; );
+  if ( n_select &lt;= 0 ) return -1; 
+<a name="anchor-25"></a>  status = ProElementAlloc ( PRO_E_DPOINT_FIELD_REF, 
+		&amp;pro_e_dpoint_field_ref );
+  C_LOG( &quot; ProElementAlloc &quot; );
+  status = ProSelectionToReference( p_select[0],&amp;REPDEP_ref1 );
+  status = ProElementReferenceSet(pro_e_dpoint_field_ref,REPDEP_ref1);
+<a name="anchor-26"></a>  C_LOG( &quot; ProElementReferenceSet&quot; );
+  status = ProElemtreeElementAdd ( pro_e_feature_tree, NULL, 
+		pro_e_dpoint_field_ref );
+  C_LOG( &quot; ProElemtreeElementAdd&quot; );
+  
+<a name="anchor-27"></a>  /*---------------------------------------------------------------*\
+    Create the feature in the current model.
+  \*---------------------------------------------------------------*/
+  status = ProMdlCurrentGet (&amp;model);
+  if ( status != PRO_TK_NO_ERROR ) return ( status );
+<a name="anchor-28"></a>  status = ProMdlToModelitem( model, &amp;model_item ); 
+  status = ProSelectionAlloc (p_comp_path, &amp;model_item,
+			   &amp;model_sel);
+  
+
+<a name="anchor-29"></a>  status = ProArrayAlloc(1,sizeof(ProFeatureCreateOptions),
+    1, (ProArray*)&amp;opts);
+
+  opts[0]= PRO_FEAT_CR_DEFINE_MISS_ELEMS;
+
+<a name="anchor-30"></a>  status = ProFeatureWithoptionsCreate (model_sel, pro_e_feature_tree,
+    opts, PRO_REGEN_NO_FLAGS, &amp;feature, &amp;errors);
+  C_LOG (&quot; ProFeatureWithoptionsCreate&quot;); 
+
+  status = ProArrayFree((ProArray*)&amp;opts);
+<a name="anchor-31"></a>  
+  status = ProElementFree (&amp;pro_e_feature_tree ); 
+  C_LOG (&quot; ProElementFree&quot;); 
+  
+  return (status);
+<a name="anchor-32"></a>}
+
+#undef C_LOG
+#undef C_PRINT
+</pre>
+</body>
+</html>

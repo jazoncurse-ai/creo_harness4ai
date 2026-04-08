@@ -1,0 +1,192 @@
+<html>
+<head>
+<title>PTAFExampleMain.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>#include &quot;ProToolkit.h&quot;
+#include &quot;ProMenu.h&quot;
+#include &quot;ProUtil.h&quot; 
+#include &quot;ProMessage.h&quot;
+#include &lt;ProANSI.h>
+<a name="anchor-2"></a>#include &lt;ProView.h>
+#include &lt;ProWindows.h>
+#include &lt;ProMdl.h>
+#include &lt;ProSolid.h>
+#include &lt;ProSelection.h>
+<a name="anchor-3"></a>#include &lt;ProUICmd.h>
+#include &lt;ProParameter.h>
+#include &lt;ProStdSection.h>
+#include &lt;ProExtrude.h>
+#include &lt;ProCollect.h>
+<a name="anchor-4"></a>#include &lt;ProSrfcollection.h>
+#include &lt;ProCrvcollection.h>
+#include &lt;ProAnnotationFeat.h>
+#include &lt;ProAnnotationElem.h>
+#include &lt;ProReference.h>
+<a name="anchor-5"></a>#include &lt;ProFeatType.h>
+#include &lt;ProNote.h>
+#include &lt;ProLayer.h>
+#include &lt;ProPopupmenu.h>
+#include &lt;ProSelbuffer.h>
+<a name="anchor-6"></a>#include &lt;ProSurface.h>
+#include &lt;ProGtol.h>
+
+#include &lt;PTAFExamples.h>
+#include &lt;PTApplsUnicodeUtils.h>
+<a name="anchor-7"></a>
+
+
+ProFileName  message_file;
+
+<a name="anchor-8"></a>/*====================================================================*\
+  FUNCTION :   user_initialize()
+  PURPOSE  :   Application initialization	
+\*====================================================================*/
+user_initialize()
+<a name="anchor-9"></a>{
+  uiCmdCmdId cmd_id;
+
+  ProStringToWstring (message_file_init, &quot;pt_menubar.txt&quot; ); 
+
+<a name="anchor-10"></a>/*---------------------------------------------------------------------*\
+Add the application main menu
+\*---------------------------------------------------------------------*/
+  status = ProMenubarMenuAdd (&quot;PTAFExamples&quot;, &quot;PTDemoLabel&quot;, &quot;Info&quot;,
+			      PRO_B_TRUE, message_file_init );
+<a name="anchor-11"></a>
+
+/*---------------------------------------------------------------------*\
+Add the button for Converting the note to annotation plane
+\*---------------------------------------------------------------------*/
+<a name="anchor-12"></a>  status = ProCmdActionAdd(&quot;PTAFExamples.NoteConvert&quot;, (uiCmdCmdActFn)PTNoteConvert,
+			   uiProe2ndImmediate, PTTestAccessNotesSelected,
+			   PRO_B_TRUE, PRO_B_TRUE, &amp;cmd_id);
+  
+  status = ProMenubarmenuPushbuttonAdd(
+<a name="anchor-13"></a>				       &quot;PTAFExamples&quot;, &quot;NoteConvert&quot;, 
+				       &quot;PTNC-Note Convert&quot;, 
+				       &quot;PTNC Add or change the note annotation plane&quot;,
+				       NULL, PRO_B_TRUE, cmd_id, message_file_init);
+  
+<a name="anchor-14"></a>  
+/*---------------------------------------------------------------------*\
+Add the button for Update Pattern Note
+\*---------------------------------------------------------------------*/
+  status = ProCmdActionAdd(&quot;PTAFExamples.UpdateNote&quot;,
+<a name="anchor-15"></a>			   (uiCmdCmdActFn)PTAFExUpdateNotePattern,
+			   uiProe2ndImmediate, TestPTAFExUpdatePatternNotes,
+			   PRO_B_TRUE, PRO_B_TRUE, &amp;cmd_id);
+
+  
+<a name="anchor-16"></a>  status = ProMenubarmenuPushbuttonAdd(&quot;PTAFExamples&quot;, &quot;PTDemoUpdateLabel&quot;,
+				       &quot;PTDemoUpdateLabel&quot;,
+				       &quot;PTDemoUpdateLabelHelp&quot;, NULL,
+				       PRO_B_TRUE, cmd_id,  message_file_init);
+
+<a name="anchor-17"></a>
+/*---------------------------------------------------------------------*\
+Add the submenu for feature creation from annotations
+\*---------------------------------------------------------------------*/
+  status = ProMenubarmenuMenuAdd (&quot;PTAFExamples&quot;, &quot;PTDemoFeature&quot;, &quot;PTDemoFeatureLabel&quot;, NULL, PRO_B_TRUE,  message_file_init);
+<a name="anchor-18"></a>
+/*---------------------------------------------------------------------*\
+Add the button for Round Creation
+\*---------------------------------------------------------------------*/
+  status = ProCmdActionAdd(&quot;PTAFExamples.Round&quot;,
+<a name="anchor-19"></a>			   (uiCmdCmdActFn)PTAFExCreateRoundfromAE,
+			   uiProe2ndImmediate, TestPTAFExCreateRoundFeatureAccess,
+			   PRO_B_TRUE, PRO_B_TRUE, &amp;cmd_id);
+
+  
+<a name="anchor-20"></a>  status = ProMenubarmenuPushbuttonAdd(&quot;PTDemoFeature&quot;, &quot;PTTestCreateRound&quot;,
+				       &quot;PTTestCreateRoundLabel&quot;,
+				       &quot;PTTestCreateRoundHelp&quot;, NULL,
+				       PRO_B_TRUE, cmd_id,  message_file_init);
+
+<a name="anchor-21"></a>/*---------------------------------------------------------------------*\
+Add the icon for the Round Feature and designate this button to be available 
+as a toolbar command
+\*---------------------------------------------------------------------*/
+  status = ProCmdIconSet(cmd_id, &quot;annotation_round&quot;);
+<a name="anchor-22"></a>
+  status = ProCmdDesignate(cmd_id, &quot;PTAFEX Button Round&quot;, &quot;PTAFEX Button Round Help&quot;, &quot;PTAFEX Button Round Help&quot;, message_file_init);
+
+/*---------------------------------------------------------------------*\
+Add the button for Draft Creation
+<a name="anchor-23"></a>\*---------------------------------------------------------------------*/
+  status = ProCmdActionAdd(&quot;PTAFExamples.Draft&quot;,
+			   (uiCmdCmdActFn)PTAFExCreateDraftfromAE,
+			   uiProe2ndImmediate, TestPTAFExCreateDraftFeatureAccess,
+			   PRO_B_TRUE, PRO_B_TRUE, &amp;cmd_id);
+<a name="anchor-24"></a>  
+  status = ProMenubarmenuPushbuttonAdd(&quot;PTDemoFeature&quot;, &quot;PTTestCreateDraft&quot;,
+				       &quot;PTTestCreateDraftLabel&quot;,
+				       &quot;PTTestCreateDraftHelp&quot;, NULL,
+				       PRO_B_TRUE, cmd_id,  message_file_init);
+<a name="anchor-25"></a>
+/*---------------------------------------------------------------------*\
+Add the icon for the Draft Feature and designate this button to be available 
+as a toolbar command
+\*---------------------------------------------------------------------*/
+<a name="anchor-26"></a>  status = ProCmdIconSet(cmd_id, &quot;annotation_draft&quot;);
+  status = ProCmdDesignate(cmd_id, &quot;PTAFEX Button Draft&quot;, &quot;PTAFEX Button Draft Help&quot;, &quot;PTAFEX Button Draft Help&quot;, message_file_init);
+
+
+/*---------------------------------------------------------------------*\
+<a name="anchor-27"></a>Add the button for Chamfer Creation
+\*---------------------------------------------------------------------*/
+  status = ProCmdActionAdd(&quot;PTAFExamples.Chamfer&quot;,
+			   (uiCmdCmdActFn)PTAFExCreateChamferfromAE,
+			   uiProe2ndImmediate, TestPTAFExCreateChamferFeatureAccess,
+<a name="anchor-28"></a>			   PRO_B_TRUE, PRO_B_TRUE, &amp;cmd_id);
+  
+  status = ProMenubarmenuPushbuttonAdd(&quot;PTDemoFeature&quot;, &quot;PTTestCreateChamfer&quot;,
+				       &quot;PTTestCreateChamferLabel&quot;,
+				       &quot;PTTestCreateChamferHelp&quot;, NULL,
+<a name="anchor-29"></a>				       PRO_B_TRUE, cmd_id,  message_file_init);
+
+/*---------------------------------------------------------------------*\
+Add the icon for the Chamfer Feature and designate this button to be available 
+as a toolbar command
+<a name="anchor-30"></a>\*---------------------------------------------------------------------*/
+  status = ProCmdIconSet(cmd_id, &quot;annotation_chamfer&quot;);
+
+  status = ProCmdDesignate(cmd_id, &quot;PTAFEX Button Chamfer&quot;, &quot;PTAFEX Button Chamfer Help&quot;, &quot;PTAFEX Button Chamfer Help&quot;, message_file_init);
+
+<a name="anchor-31"></a>/*---------------------------------------------------------------------*\
+Add the button for outputting info for the manufacturing template BOM's
+to the Info menu
+\*---------------------------------------------------------------------*/
+  status = ProCmdActionAdd(&quot;PTAFExamples.MfgTemplateBOM&quot;, 
+<a name="anchor-32"></a>			   (uiCmdCmdActFn)PTMfgTemplateAEWriteBOM,
+			   uiProe2ndImmediate, PTTestAccessInfoMfgTemplate,
+			   PRO_B_TRUE, PRO_B_TRUE, &amp;cmd_id);
+  PT_TEST_LOG_SUCC (&quot;ProCmdActionAdd&quot;);
+	
+<a name="anchor-33"></a>  status = ProMenubarmenuPushbuttonAdd(
+				       &quot;Info&quot;, &quot;MfgTemplateBOM&quot;, 
+				       &quot;PTMTBOM-Manfuacturing templates&quot;, 
+				       &quot;PTMTBOM-Output BOM of manufacturing template annotations&quot;,
+				       NULL, PRO_B_TRUE, cmd_id, message_file_init);
+<a name="anchor-34"></a>  PT_TEST_LOG_SUCC(&quot;ProMenubarmenuPushbuttonAdd&quot;);
+
+  return(0);
+}
+
+<a name="anchor-35"></a>void user_terminate()
+{
+}
+
+
+<a name="anchor-36"></a>
+
+
+
+</pre>
+</body>
+</html>

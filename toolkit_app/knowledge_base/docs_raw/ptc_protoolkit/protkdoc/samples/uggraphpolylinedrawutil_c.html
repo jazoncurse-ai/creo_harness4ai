@@ -1,0 +1,104 @@
+<html>
+<head>
+<title>UgGraphPolyLineDrawUtil.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+/*---------------------- Pro/Toolkit Includes ------------------------*/
+#include &lt;ProToolkit.h>
+#include &lt;ProGraphic.h>
+<a name="anchor-2"></a>
+/*---------------------- Application Includes ------------------------*/
+#include &lt;TestError.h>
+
+/*---------------------- Function Prototypes -------------------------*/
+<a name="anchor-3"></a>ProError UserGetLine();
+
+
+/*=====================================================================*\
+    Input a point, p2, drawing a rubber banded line from p1
+<a name="anchor-4"></a>\*=====================================================================*/
+ProError UserGetLine(ProPoint3d p1, ProPoint3d p2)
+{
+    ProMouseButton button;
+    ProPoint3d op2;
+<a name="anchor-5"></a>    ProDrawMode old_graphics_mode;
+    ProError err;
+
+/*---------------------------------------------------------------------*\
+    Set the drawing mode to COMPLEMENT
+<a name="anchor-6"></a>\*---------------------------------------------------------------------*/
+    err=ProGraphicsModeSet(PRO_DRAW_COMPLEMENT_MODE,&amp;old_graphics_mode);
+    ERROR_CHECK(&quot;UserGetLine&quot;,&quot;ProGraphicsModeSet&quot;,err);
+
+/*---------------------------------------------------------------------*\
+<a name="anchor-7"></a>    Start a line from the input position.
+\*---------------------------------------------------------------------*/
+    ProGraphicsPenPosition(p1);
+
+/*---------------------------------------------------------------------*\
+<a name="anchor-8"></a>    Get the first sample mouse position, and draw a line to it
+\*---------------------------------------------------------------------*/
+    err=ProMouseTrack(0,&amp;button,p2);
+    ERROR_CHECK(&quot;UserGetLine&quot;,&quot;ProMouseTrack&quot;,err);
+    ProGraphicsLineDraw(p2);
+<a name="anchor-9"></a>
+/*---------------------------------------------------------------------*\
+    Remember the position.
+\*---------------------------------------------------------------------*/
+    op2[0]=p2[0];
+<a name="anchor-10"></a>    op2[1]=p2[1];
+    op2[2]=p2[2];
+
+    while(1)
+    {
+<a name="anchor-11"></a>/*---------------------------------------------------------------------*\
+        If the user hit a button
+\*---------------------------------------------------------------------*/
+        if(button)
+            break;
+<a name="anchor-12"></a>
+/*---------------------------------------------------------------------*\
+        Sample the mouse
+\*---------------------------------------------------------------------*/
+        err=ProMouseTrack(0,&amp;button,p2);
+<a name="anchor-13"></a>	ERROR_CHECK(&quot;UserGetLine&quot;,&quot;ProMouseTrack(2)&quot;,err);
+
+/*---------------------------------------------------------------------*\
+        Undraw the prevous rubber band line.
+        (Just redraw the line to the previous position.)
+<a name="anchor-14"></a>\*---------------------------------------------------------------------*/
+        ProGraphicsPenPosition(p1);
+        ProGraphicsLineDraw(op2);
+        op2[0]=p2[0];
+        op2[1]=p2[1];
+<a name="anchor-15"></a>        op2[2]=p2[2];
+
+/*---------------------------------------------------------------------*\
+        Draw a line to the new position.
+\*---------------------------------------------------------------------*/
+<a name="anchor-16"></a>        ProGraphicsPenPosition(p1);
+        ProGraphicsLineDraw(p2);
+    }
+
+/*---------------------------------------------------------------------*\
+<a name="anchor-17"></a>    Undraw the rubber band line.
+\*---------------------------------------------------------------------*/
+    ProGraphicsLineDraw(p1);
+
+/*---------------------------------------------------------------------*\
+<a name="anchor-18"></a>    Set the drawing mode back to SET
+\*---------------------------------------------------------------------*/
+    ProGraphicsModeSet(PRO_DRAW_SET_MODE,&amp;old_graphics_mode);
+
+    return(button);
+<a name="anchor-19"></a>}
+</pre>
+</body>
+</html>

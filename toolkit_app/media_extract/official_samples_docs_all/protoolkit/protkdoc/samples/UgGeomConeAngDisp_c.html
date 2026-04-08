@@ -1,0 +1,82 @@
+<html>
+<head>
+<title>UgGeomConeAngDisp.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+/*---------------------- Pro/Toolkit Includes ------------------------*/
+#include &lt;ProToolkit.h>
+#include &lt;ProSelection.h>
+<a name="anchor-2"></a>#include &lt;ProGeomitem.h>
+#include &lt;ProUtil.h>
+#include &lt;UtilMath.h>
+#include &lt;ProSurface.h>
+
+<a name="anchor-3"></a>/*---------------------- Application Includes ------------------------*/
+#include &lt;TestError.h>
+
+/*---------------------- Function Prototypes -------------------------*/
+ProError UserConeAngDisp();
+<a name="anchor-4"></a>
+
+/*============================================================================*\
+	Function: UserConeAngDisp()
+	Purpose: Display Angle of Selected Cone
+<a name="anchor-5"></a>\*============================================================================*/
+ProError UserConeAngDisp()
+{
+    int sel_count;
+    double angle;
+<a name="anchor-6"></a>    ProError status;
+    ProModelitem p_mdl_item;
+    ProFileName msgfile;
+    ProGeomitemdata *geom_data=NULL;
+    ProSurface surface;
+<a name="anchor-7"></a>    ProSrftype surface_type;
+    ProSelection *psels=NULL;
+
+/*----------------------------------------------------------------------------*\
+    Prompt user for selection of cone
+<a name="anchor-8"></a>\*----------------------------------------------------------------------------*/
+    ProStringToWstring(msgfile,&quot;msg_uggeom.txt&quot;);
+    status = ProMessageDisplay(msgfile,&quot;USER Select Cone to Evaluate:&quot;);
+    ERROR_CHECK( &quot;UserConeAngDisp&quot;, &quot;ProMessageDisplay(Select Cone)&quot;, status );
+    if((ProSelect(&quot;surface&quot;,1,NULL,NULL,NULL,NULL,&amp;psels, &amp;sel_count) != 
+<a name="anchor-9"></a>       PRO_TK_NO_ERROR) || (sel_count &lt; 1))
+       return((int)PRO_TK_GENERAL_ERROR);
+
+    status = ProSelectionModelitemGet(psels[0],&amp;p_mdl_item);
+    ERROR_CHECK( &quot;UserConeAngDisp&quot;, &quot;ProSelectionModelitemGet&quot;, status );
+<a name="anchor-10"></a>    
+    status = ProGeomitemToSurface(&amp;p_mdl_item,&amp;surface);
+    ERROR_CHECK( &quot;UserConeAngDisp&quot;,&quot;ProGeomitemToSurface&quot;,status);
+    status = ProSurfaceTypeGet(surface,&amp;surface_type);
+    ERROR_CHECK( &quot;UserConeAngDisp&quot;,&quot;ProSurfaceTypeGet&quot;,status);
+<a name="anchor-11"></a>    if(surface_type != PRO_SRF_CONE)
+    {
+        ProMessageDisplay(msgfile,&quot;USER Surface selected is not a Cone&quot;);
+        ERROR_CHECK( &quot;UserConeAngDisp&quot;,&quot;ProMessageDisplay(Surface selected is not)&quot;,status);
+        return((int)PRO_TK_GENERAL_ERROR);
+<a name="anchor-12"></a>    }
+
+    status = ProGeomitemdataGet(&amp;p_mdl_item,&amp;geom_data);
+    ERROR_CHECK( &quot;UserConeAngDisp&quot;,&quot;ProGeomitemdataGet&quot;,status);
+    angle = fabs(geom_data->data.p_surface_data->srf_shape.cone.alpha*180.0/PI);
+<a name="anchor-13"></a>    status = ProMessageDisplay(msgfile,&quot;USER Cone angle is %0f&quot;,&amp;angle);
+    ERROR_CHECK( &quot;UserConeAngDisp&quot;,&quot;ProMessageDisplay(Cone angle is)&quot;,status);
+
+    status = ProGeomitemdataFree(&amp;geom_data);
+    ERROR_CHECK( &quot;UserConeAngDisp&quot;,&quot;ProGeomitemdataFree&quot;,status);
+<a name="anchor-14"></a>
+    return(status);
+
+}
+</pre>
+</body>
+</html>

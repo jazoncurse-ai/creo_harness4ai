@@ -1,0 +1,136 @@
+<html>
+<head>
+<title>UgUtilFile.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+/*-------------------------- Pro/Toolkit includes ---------------------------*/
+#include &lt;ProToolkit.h>
+#include &lt;ProMdl.h>
+#include &lt;ProUtil.h>
+<a name="anchor-2"></a>#include &lt;ProMessage.h>
+#include &lt;UtilFiles.h>
+/*-------------------------- Application includes ---------------------------*/
+#include &lt;TestError.h>
+
+<a name="anchor-3"></a>/*--------------------------- Global Definitions ----------------------------*/
+#define MSGFIL &quot;msg.txt&quot;
+
+/*================================================================*\
+FUNCTION  : UserUtilNameTypeGet()
+<a name="anchor-4"></a>PURPOSE   : Get the handle to a model by prompting the user for
+	    a name and a type
+\*================================================================*/
+ProError UserUtilNameTypeGet( 
+	ProFileName 	wmsgfil, 
+<a name="anchor-5"></a>	ProFamilyMdlName 	name, 
+	ProMdlType 	*type )
+{
+  int 		status;
+  ProCharLine	astr;
+<a name="anchor-6"></a>  ProMdlExtension	type_wname;
+  char	type_name[PRO_MDLEXTENSION_SIZE];
+
+  status = ProMessageDisplay(wmsgfil,&quot;USER %0s&quot;, &quot;Enter a model name : &quot;);
+  ERROR_CHECK(&quot;UserUtilNameTypeGet&quot;,&quot;ProMessageDisplay&quot;,status);
+<a name="anchor-7"></a>  if (status != PRO_TK_NO_ERROR) return(status);
+  
+  status = ProMessageStringRead(PRO_FAMILY_MDLNAME_SIZE, name);
+  ERROR_CHECK(&quot;UserUtilNameTypeGet&quot;,&quot;ProMessageStringRead&quot;,status);
+  if (status != PRO_TK_NO_ERROR) return(status);
+<a name="anchor-8"></a>
+  status = ProMessageDisplay(wmsgfil,&quot;USER %0s&quot;, &quot;Enter a model type : &quot;);
+  ERROR_CHECK(&quot;UserUtilNameTypeGet&quot;,&quot;ProMessageDisplay&quot;,status);
+  if (status != PRO_TK_NO_ERROR) return(status);
+
+<a name="anchor-9"></a>  status = ProMessageStringRead(PRO_MDLEXTENSION_SIZE, type_wname);
+  ERROR_CHECK(&quot;UserUtilNameTypeGet&quot;,&quot;ProMessageStringRead&quot;,status);
+  if (status != PRO_TK_NO_ERROR) return(status);
+
+  ProWstringToString(type_name,type_wname);
+<a name="anchor-10"></a>
+  (*type) = ProUtilGetProType(type_name);
+
+  return (PRO_TK_NO_ERROR);
+}
+<a name="anchor-11"></a>
+/*=====================================================================*\
+   Function:    user_string_to_lower() 
+   Purpose:     Convert a string to lower case
+\*=====================================================================*/
+<a name="anchor-12"></a>void UserUtilStringToLower(char *input_string, char *output_string)
+{
+ int i = 0;
+    
+  while ( input_string[i] != '\0')
+<a name="anchor-13"></a>   { 
+    output_string[i] = tolower(input_string[i]);
+    i++;
+   } 
+     
+<a name="anchor-14"></a>  output_string[i] = '\0';
+}
+
+/*===========================================================================*\
+   Function:    UserUtilModelNameType()
+<a name="anchor-15"></a>   Purpose:     Convert an object name to lower case
+\*===========================================================================*/
+char *UserUtilModelNameType(ProMdl p_obj, char *lname, char *ltype)
+{
+        ProError   status = PRO_TK_NO_ERROR;
+<a name="anchor-16"></a>        ProMdldata modeldata;
+        char       astr1[PRO_MDLNAME_SIZE], astr2[PRO_MDLEXTENSION_SIZE];
+		ProMdlName modelName;
+		ProMdlExtension modelExtension;
+
+<a name="anchor-17"></a>        if(p_obj == NULL)
+            status = ProMdlCurrentGet(&amp;p_obj);
+
+
+		status = ProMdlMdlnameGet(p_obj, modelName);   
+<a name="anchor-18"></a>		if (status != PRO_TK_NO_ERROR) return (NULL);
+	
+		status = ProMdlExtensionGet(p_obj, modelExtension);   
+		if (status != PRO_TK_NO_ERROR) return (NULL);
+
+<a name="anchor-19"></a>        if( lname != NULL )
+           UserUtilStringToLower(ProWstringToString(astr1, modelName),
+lname);
+        if( ltype != NULL )
+           UserUtilStringToLower(ProWstringToString(astr2, modelExtension),
+<a name="anchor-20"></a>ltype);
+
+        return(lname);
+}
+
+<a name="anchor-21"></a>/*===========================================================================*\
+   Function:    UserUtilGenFilename()
+   Purpose:     Generate a name for an output file
+\*===========================================================================*/
+char *UserUtilGenFilename(ProMdl p_obj, char *filext, char *filename)
+<a name="anchor-22"></a>{
+        ProError status = PRO_TK_NO_ERROR;
+        char model_name[PRO_MDLNAME_SIZE], model_type[PRO_MDLEXTENSION_SIZE];
+
+        if(p_obj == NULL)
+<a name="anchor-23"></a>            status = ProMdlCurrentGet(&amp;p_obj);
+
+        if(p_obj != NULL)
+        {
+            UserUtilModelNameType(p_obj, model_name,  model_type);
+<a name="anchor-24"></a>            strcpy(filename,model_name);
+        }
+        else
+            strcpy(filename,&quot;nomodel&quot;);
+        strcat(filename,filext);
+<a name="anchor-25"></a>
+        return(filename);
+}
+</pre>
+</body>
+</html>

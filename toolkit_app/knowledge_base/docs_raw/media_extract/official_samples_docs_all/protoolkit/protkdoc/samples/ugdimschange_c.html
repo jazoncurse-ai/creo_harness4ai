@@ -1,0 +1,125 @@
+<html>
+<head>
+<title>UgDimsChange.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+/*------------------------------------------------------------------*\
+Pro/Toolkit includes
+\*------------------------------------------------------------------*/
+#include &lt;ProToolkit.h>
+<a name="anchor-2"></a>#include &lt;ProObjects.h>
+#include &lt;ProFeature.h>
+#include &lt;ProDimension.h>
+#include &lt;PTApplsUnicodeUtils.h>
+/*------------------------------------------------------------------*\
+<a name="anchor-3"></a>Application includes 
+\*------------------------------------------------------------------*/
+#include &lt;TestError.h>
+
+/*==================================================================*\
+<a name="anchor-4"></a>FUNCTION : UserDimensionChange()
+PURPOSE  : Change a selected model dimension.
+\*==================================================================*/
+int UserDimensionChange()
+{
+<a name="anchor-5"></a>    ProMdl model ;               /* current model */
+    ProSelection *p_sel_feat ;   /* selected feature */
+    ProSelection *p_sel_dim ;    /* selected dimension */
+    ProModelitem dim_mdlitem ;   /* dimension Modelitem */
+    int n_sel_feat ;             /* no. of selected features */
+<a name="anchor-6"></a>    int n_sel_dim ;              /* no. of selected dims */
+    ProFileName msg_file ;       /* message file */
+    int err ;                    /* return status */
+    double value;                /* dimension value */
+    double newdimval ;           /* user-entered dim value */
+<a name="anchor-7"></a>    ProCharLine str1 ;           /* message string */
+
+    ProStringToWstring(msg_file, &quot;msg_ugfund.txt&quot;) ;
+
+/*------------------------------------------------------------------*\
+<a name="anchor-8"></a>    Check for a model.
+\*------------------------------------------------------------------*/
+    err = ProMdlCurrentGet(&amp;model);
+    ERROR_CHECK(&quot;UserDimensionChange()&quot;, &quot;ProMdlCurrentGet()&quot;, err); 
+    if (err != PRO_TK_NO_ERROR)
+<a name="anchor-9"></a>    {
+       ProMessageDisplay(msg_file, &quot;USER %0s F&quot;, 
+           &quot;Error getting current model.&quot;); 
+       return(err) ; 
+    }
+<a name="anchor-10"></a>
+/*------------------------------------------------------------------*\
+    Get a feature to modify.
+\*------------------------------------------------------------------*/
+    ProMessageDisplay(msg_file, &quot;USER %0s F&quot;, &quot;Select a feature.&quot;); 
+<a name="anchor-11"></a>           
+    err = ProSelect(&quot;feature&quot;, 1, NULL, NULL, NULL, NULL, 
+        &amp;p_sel_feat, &amp;n_sel_feat) ; 
+    ERROR_CHECK(&quot;UserDimensionChange()&quot;, &quot;ProSelect()&quot;, err); 
+    if ( err != PRO_TK_NO_ERROR )
+<a name="anchor-12"></a>    {
+        ProMessageDisplay(msg_file, &quot;USER %0s F&quot;, 
+            &quot;Error or abort during selection.&quot;) ; 
+        return(err) ; 
+    }
+<a name="anchor-13"></a>
+    ProSelectionUnhighlight (p_sel_feat [0]);
+
+/*------------------------------------------------------------------*\
+    Show the dimensions on the feature.
+<a name="anchor-14"></a>\*------------------------------------------------------------------*/
+    err = ProFeatureParamsDisplay (p_sel_feat [0], PRO_DIM_PARAM);
+    ERROR_CHECK (&quot;UserDimensionChange()&quot;, &quot;ProFeatureParamsDisplay()&quot;, err); 
+ 
+/*------------------------------------------------------------------*\
+<a name="anchor-15"></a>    Get the dimension to be changed.
+\*------------------------------------------------------------------*/
+    ProMessageDisplay(msg_file, &quot;USER %0s F&quot;, &quot;Select a dimension.&quot;); 
+
+    err = ProSelect(&quot;dimension&quot;, 1, NULL, NULL, NULL, NULL, 
+<a name="anchor-16"></a>        &amp;p_sel_dim, &amp;n_sel_dim) ; 
+    ERROR_CHECK(&quot;UserDimensionChange()&quot;, &quot;ProSelect()&quot;, err); 
+    if ( err != PRO_TK_NO_ERROR )
+    {
+        ProMessageDisplay(msg_file, &quot;USER %0s F&quot;, 
+<a name="anchor-17"></a>            &quot;Error or abort during selection.&quot;) ; 
+        return(err) ; 
+    }
+
+    err = ProSelectionModelitemGet(p_sel_dim[0], &amp;dim_mdlitem); 
+<a name="anchor-18"></a>    ERROR_CHECK(&quot;UserDimensionChange()&quot;, &quot;ProSelectionModelitemGet()&quot;, 
+        err); 
+
+    err = ProDimensionValueGet(&amp;dim_mdlitem,
+			       &amp;value ); 
+<a name="anchor-19"></a>    ERROR_CHECK(&quot;UserDimensionChange()&quot;, &quot;prodim_get_dimension()&quot;, err); 
+
+/*------------------------------------------------------------------*\
+    Change the dimension.
+\*------------------------------------------------------------------*/
+<a name="anchor-20"></a>    ProTKSprintf(str1, &quot;Dimension value: %lf ... Enter new value: &quot;, 
+        value) ; 
+    ProMessageDisplay(msg_file, &quot;USER %0s F&quot;, str1) ; 
+    ProMessageDoubleRead(NULL, &amp;newdimval) ;    
+
+<a name="anchor-21"></a>    err = ProDimensionValueSet ( &amp;dim_mdlitem, newdimval); 
+    ERROR_CHECK(&quot;UserDimensionChange()&quot;, &quot;ProDimensionValueSet()&quot;, err); 
+
+    err = ProDimensionDisplayUpdate ( &amp;dim_mdlitem );
+
+<a name="anchor-22"></a>    ProMessageDisplay(msg_file, &quot;USER %0s F&quot;, 
+        &quot;Dimension changed. Regenerate model to see changes.&quot;); 
+
+    return(PRO_TK_NO_ERROR) ; 
+}
+<a name="anchor-23"></a>
+
+</pre>
+</body>
+</html>

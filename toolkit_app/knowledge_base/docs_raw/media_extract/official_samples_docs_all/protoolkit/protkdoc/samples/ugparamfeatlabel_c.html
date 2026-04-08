@@ -1,0 +1,94 @@
+<html>
+<head>
+<title>UgParamFeatLabel.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+#include &lt;ProToolkit.h>
+#include &lt;ProParameter.h>
+#include &lt;ProSelection.h>
+#include &lt;ProUtil.h>
+<a name="anchor-2"></a>
+#include &lt;TestError.h>
+ 
+/*=====================================================================*\
+Function : UserLabelFeature
+<a name="anchor-3"></a>Purpose  : Function labels a feature with a string parameter.
+\*=====================================================================*/
+int UserLabelFeature()
+{
+  ProModelitem  feature;
+<a name="anchor-4"></a>  ProSelection  *sel;
+  ProParameter  param;
+  ProParamvalue value;
+  ProFileName   msgfil;
+  ProName       name;
+<a name="anchor-5"></a>  ProLine       line;
+  ProError      err;
+  int           nsel;
+
+/*---------------------------------------------------------------------*\
+<a name="anchor-6"></a>  Setup the name of the message file
+\*---------------------------------------------------------------------*/
+    ProStringToWstring(msgfil,&quot;msg_ugparam.txt&quot;);
+
+/*---------------------------------------------------------------------*\
+<a name="anchor-7"></a>   Select a feature to label. If nothing is selected exit function.
+\*---------------------------------------------------------------------*/
+    err = ProMessageDisplay(msgfil,&quot;USER Select a feature to label&quot;);
+    ERROR_CHECK(&quot;UserLabelFeature&quot;,&quot;ProMessageDisplay&quot;,err);
+
+<a name="anchor-8"></a>    err = ProSelect(&quot;feature&quot;,1, NULL,NULL,NULL,NULL, &amp;sel, &amp;nsel);
+    ERROR_CHECK(&quot;UserLabelFeature&quot;,&quot;ProSelect&quot;,err);
+
+    if(nsel &lt;= 0)
+        return(0);
+<a name="anchor-9"></a>
+/*---------------------------------------------------------------------*\
+   Get the model item from selection.
+\*---------------------------------------------------------------------*/
+    err = ProSelectionModelitemGet(sel[0], &amp;feature);
+<a name="anchor-10"></a>    ERROR_CHECK(&quot;UserLabelFeature&quot;,&quot;ProSelectionModelitemGet&quot;,err);
+
+/*---------------------------------------------------------------------*\
+   Get the name of the parameter.
+\*---------------------------------------------------------------------*/
+<a name="anchor-11"></a>    err = ProMessageDisplay(msgfil,&quot;USER %0s&quot;, &quot;Enter the name of the parameter: &quot;);
+    err = ProMessageStringRead(PRO_NAME_SIZE, name);
+  
+/*---------------------------------------------------------------------*\
+   Set parameter type and value.
+<a name="anchor-12"></a>\*---------------------------------------------------------------------*/
+    value.type = PRO_PARAM_STRING;
+
+    err = ProMessageDisplay(msgfil,&quot;USER %0s&quot;, &quot;Enter the parameter string line: &quot;);
+    err = ProMessageStringRead(PRO_LINE_SIZE, value.value.s_val);
+<a name="anchor-13"></a>
+    
+/*---------------------------------------------------------------------*\
+  If the parameter exists, set its new value. Otherwise, create it.
+\*---------------------------------------------------------------------*/
+<a name="anchor-14"></a>    err = ProParameterInit(&amp;feature, name, &amp;param);
+    ERROR_CHECK(&quot;UserLabelFeature&quot;,&quot;ProParameterInit&quot;, err);
+   
+    if( err == PRO_TK_E_NOT_FOUND)
+    {
+<a name="anchor-15"></a>         err = ProParameterWithUnitsCreate(&amp;feature, name, &amp;value,NULL, &amp;param);
+         ERROR_CHECK(&quot;UserLabelFeature&quot;,&quot;ProParameterWithUnitsCreate&quot;,err);
+    }
+    else
+    {
+<a name="anchor-16"></a>         err = ProParameterValueWithUnitsSet(&amp;param, &amp;value,NULL);
+         ERROR_CHECK(&quot;UserLabelFeature&quot;,&quot;ProParameterValueWithUnitsSet&quot;,err);
+    }
+
+  return(PRO_TK_NO_ERROR);
+<a name="anchor-17"></a>}
+</pre>
+</body>
+</html>

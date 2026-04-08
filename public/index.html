@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creo Bridge Diagnostics</title>
+    <style>
+        :root {
+            --bg: #f4efe7;
+            --panel: #fffaf2;
+            --ink: #1d2a33;
+            --muted: #6e7f8d;
+            --accent: #bf5b04;
+            --ok: #1c7c54;
+            --warn: #b55d00;
+            --bad: #b42318;
+            --line: #dccfbe;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+            color: var(--ink);
+            background:
+                radial-gradient(circle at top left, rgba(191, 91, 4, 0.18), transparent 28%),
+                linear-gradient(135deg, #f8f3ea, var(--bg));
+        }
+
+        .wrap {
+            max-width: 980px;
+            margin: 0 auto;
+            padding: 32px 20px 48px;
+        }
+
+        .hero, .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            box-shadow: 0 16px 50px rgba(52, 42, 31, 0.08);
+        }
+
+        .hero {
+            padding: 28px;
+            margin-bottom: 18px;
+        }
+
+        .hero h1 {
+            margin: 0 0 10px;
+            font-size: 32px;
+        }
+
+        .hero p, .panel p, li {
+            line-height: 1.6;
+        }
+
+        .muted { color: var(--muted); }
+        .status {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-weight: 700;
+            margin-top: 8px;
+        }
+
+        .status.ok { background: rgba(28, 124, 84, 0.12); color: var(--ok); }
+        .status.warn { background: rgba(181, 93, 0, 0.12); color: var(--warn); }
+        .status.bad { background: rgba(180, 35, 24, 0.12); color: var(--bad); }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 18px;
+        }
+
+        .panel {
+            padding: 20px;
+        }
+
+        button {
+            appearance: none;
+            border: none;
+            background: var(--accent);
+            color: white;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover { filter: brightness(1.05); }
+
+        pre {
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: #f5eee3;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+            font-size: 12px;
+            margin: 0;
+        }
+
+        ul {
+            padding-left: 18px;
+            margin-bottom: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <section class="hero">
+            <h1>Creo Bridge Diagnostics</h1>
+            <p class="muted">这个页面现在只展示真实诊断结果，不再假装 Node 已经直接接通 Creo 建模 API。</p>
+            <button id="refreshBtn">刷新诊断</button>
+            <div id="topStatus" class="status warn">正在检查</div>
+        </section>
+
+        <section class="grid">
+            <article class="panel">
+                <h2>当前模式</h2>
+                <p id="modeText">-</p>
+                <p id="summaryText" class="muted">-</p>
+            </article>
+            <article class="panel">
+                <h2>CreoJS</h2>
+                <div id="creojsStatus" class="status warn">-</div>
+                <p id="runnerPath" class="muted">-</p>
+            </article>
+            <article class="panel">
+                <h2>Pro/TOOLKIT</h2>
+                <div id="toolkitStatus" class="status warn">-</div>
+                <p id="toolkitHint" class="muted">-</p>
+            </article>
+        </section>
+
+        <section class="grid" style="margin-top: 18px;">
+            <article class="panel">
+                <h2>建议动作</h2>
+                <ul id="recommendations"></ul>
+            </article>
+            <article class="panel">
+                <h2>候选组件</h2>
+                <pre id="candidatesView">-</pre>
+            </article>
+        </section>
+    </div>
+
+    <script>
+        function statusClass(kind) {
+            if (kind === "ok") return "status ok";
+            if (kind === "bad") return "status bad";
+            return "status warn";
+        }
+
+        function setStatus(element, text, kind) {
+            element.textContent = text;
+            element.className = statusClass(kind);
+        }
+
+        async function refreshDiagnostics() {
+            const topStatus = document.getElementById("topStatus");
+            setStatus(topStatus, "正在检查", "warn");
+
+            try {
+                const response = await fetch("/api/diagnostics");
+                const data = await response.json();
+
+                document.getElementById("modeText").textContent = data.mode;
+                document.getElementById("summaryText").textContent = data.summary;
+                document.getElementById("runnerPath").textContent = data.creo.runnerHtml;
+                document.getElementById("toolkitHint").textContent = data.creo.toolkitRegistered
+                    ? "已发现注册文件，但仍需在 Creo 内验证真实 DLL 是否可加载。"
+                    : "还没有可用的 Pro/TOOLKIT 注册结果。";
+
+                setStatus(
+                    document.getElementById("creojsStatus"),
+                    data.creo.creoJsReady ? "可用于模板驱动" : "未就绪",
+                    data.creo.creoJsReady ? "ok" : "bad"
+                );
+
+                setStatus(
+                    document.getElementById("toolkitStatus"),
+                    data.creo.toolkitRegistered ? "已检测到注册文件" : "未注册",
+                    data.creo.toolkitRegistered ? "warn" : "bad"
+                );
+
+                setStatus(
+                    topStatus,
+                    data.mode === "unavailable" ? "未接通" : "已找到可用路线",
+                    data.mode === "unavailable" ? "bad" : "ok"
+                );
+
+                const recommendationList = document.getElementById("recommendations");
+                recommendationList.innerHTML = "";
+                data.recommendations.forEach((item) => {
+                    const li = document.createElement("li");
+                    li.textContent = item;
+                    recommendationList.appendChild(li);
+                });
+
+                document.getElementById("candidatesView").textContent = JSON.stringify(data.candidates, null, 2);
+            } catch (error) {
+                setStatus(topStatus, "检查失败", "bad");
+                document.getElementById("summaryText").textContent = String(error);
+            }
+        }
+
+        document.getElementById("refreshBtn").addEventListener("click", refreshDiagnostics);
+        refreshDiagnostics();
+    </script>
+</body>
+</html>

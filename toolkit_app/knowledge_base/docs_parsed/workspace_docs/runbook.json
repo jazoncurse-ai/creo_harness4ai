@@ -1,0 +1,156 @@
+{
+  "sourceLabel": "workspace_docs",
+  "sourceRoot": "C:\\Users\\诸卓成\\Documents\\Playground\\toolkit_app\\RUNBOOK.md",
+  "sourcePath": "C:\\Users\\诸卓成\\Documents\\Playground\\toolkit_app\\RUNBOOK.md",
+  "relativePath": "RUNBOOK.md",
+  "rawPath": "C:\\Users\\诸卓成\\Documents\\Playground\\toolkit_app\\knowledge_base\\docs_raw\\workspace_docs\\runbook.md",
+  "parsedAt": "2026-03-19T02:02:39.440Z",
+  "kind": "doc",
+  "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+  "hash": "0e58d0ce671fab38015df02a68deb809a8b93f2f",
+  "size": 2446,
+  "mtimeMs": 1773831812660.1052,
+  "chunkCount": 16,
+  "chunks": [
+    {
+      "chunkIndex": 0,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 1,
+      "endLine": 1,
+      "text": "# CodexToolkitBridge 运行与开发基线（已验证）",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 1,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 2,
+      "endLine": 3,
+      "text": "本文档记录当前“已成功执行”的 Creo TOOLKIT 流程，后续开发必须以此为基线，不随意偏离。",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 2,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 4,
+      "endLine": 5,
+      "text": "## 1. 当前稳定目标",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 3,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 6,
+      "endLine": 9,
+      "text": "- 在 Creo 中激活一个空白 `PART`（可使用公司默认模板 `D:\\PTC\\CONFIG-MI-STD\\start_files\\mmgs_part_solid.prt`）。\n- 通过 Codex 菜单执行 `pending_actions.txt` 队列。\n- 能稳定完成“创建草绘特征”链路，不崩溃。",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 4,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 10,
+      "endLine": 11,
+      "text": "## 2. 已验证稳定流程（官方路径）",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 5,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 12,
+      "endLine": 13,
+      "text": "在 `src/codex_toolkit_bridge.c` 中，`CodexCreateRectangleSketchCurve(...)` 采用以下顺序：",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 6,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 14,
+      "endLine": 21,
+      "text": "1. 构造 `PRO_E_FEATURE_TREE`，设为 first feature extrude（不完整特征）。\n2. `ProFeatureWithoptionsCreate(..., PRO_FEAT_CR_INCOMPLETE_FEAT, ...)`。\n3. `ProFeatureElemtreeExtract(...)` 取已创建特征树。\n4. 获取 `PRO_E_SKETCHER` 元素句柄。\n5. 使用 `ProSection2DAlloc` 创建新的 2D section，并写入矩形几何（`CodexBuildRectangleSection`）。\n6. `ProElementSpecialvalueSet(sketch_element, section)` 回写 section。\n7. `ProFeatureWithoptionsRedefine(..., PRO_FEAT_CR_DEFINE_MISS_ELEMS, ...)` 完成特征定义。",
+      "apiTokens": [
+        "pro_e_feature_tree",
+        "pro_e_sketcher",
+        "pro_feat_cr_define_miss_elems",
+        "pro_feat_cr_incomplete_feat",
+        "proelementspecialvalueset",
+        "profeatureelemtreeextract",
+        "profeaturewithoptionscreate",
+        "profeaturewithoptionsredefine",
+        "prosection2dalloc"
+      ]
+    },
+    {
+      "chunkIndex": 7,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 22,
+      "endLine": 23,
+      "text": "这条链路是按本机官方示例思路收敛后的稳定版本。",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 8,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 24,
+      "endLine": 25,
+      "text": "## 3. 之前失败与当前成功的关键差异（反思）",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 9,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 26,
+      "endLine": 28,
+      "text": "- 之前：对特征树结构做了较多推断式拼装，容易触发 `-2(BAD_INPUTS)` 或导致 Creo 崩溃。\n- 现在：严格贴合官方示例的调用顺序，减少“自我发挥”。",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 10,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 29,
+      "endLine": 31,
+      "text": "- 之前：在 `get_sketch_section` 后直接操作既有 section 句柄，生命周期和状态风险高。\n- 现在：显式新建 section（`ProSection2DAlloc`）后再回写，行为更可控。",
+      "apiTokens": [
+        "prosection2dalloc"
+      ]
+    },
+    {
+      "chunkIndex": 11,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 32,
+      "endLine": 34,
+      "text": "- 之前：错误信息结构体存在不安全整体拷贝风险。\n- 现在：仅保留安全字段（`error_number`），避免悬空指针。",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 12,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 35,
+      "endLine": 36,
+      "text": "## 4. 运行与排障规范",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 13,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 37,
+      "endLine": 42,
+      "text": "- 每次执行都查看：\n  - `D:\\PTC\\CodexToolkitBridge\\queue\\last_run_debug.txt`\n  - Creo 崩溃时查看：`C:\\Users\\Public\\Documents\\traceback.log`\n- 新改动必须先通过“不崩溃”验证，再做功能增强。\n- 单次仅改一个高风险路径，保持可回退。",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 14,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 43,
+      "endLine": 44,
+      "text": "## 5. 后续开发守则（必须遵守）",
+      "apiTokens": []
+    },
+    {
+      "chunkIndex": 15,
+      "title": "CodexToolkitBridge 运行与开发基线（已验证）",
+      "startLine": 45,
+      "endLine": 49,
+      "text": "- 先稳定，再扩展（草绘成功 > 拉伸成功 > 参数化增强）。\n- 先官方样例同构，再业务封装。\n- 不再做未经验证的元素树结构创新。\n- 若再次出现崩溃，优先回到本基线并最小化改动重试。",
+      "apiTokens": []
+    }
+  ]
+}

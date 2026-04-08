@@ -1,0 +1,846 @@
+<html>
+<head>
+<title>TestProcstep.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+
+/*--------------------------------------------------------------------*\
+Pro/TOOLKIT includes
+\*--------------------------------------------------------------------*/
+<a name="anchor-2"></a>#include &lt;ProToolkit.h>
+#include &lt;ProArray.h>
+#include &lt;ProFeature.h>
+#include &lt;ProMdl.h>
+#include &lt;ProMenu.h>
+<a name="anchor-3"></a>#include &lt;ProProcstep.h>
+#include &lt;ProUtil.h>
+#include &lt;ProSolid.h>
+
+/*--------------------------------------------------------------------*\
+<a name="anchor-4"></a>C System includes
+\*--------------------------------------------------------------------*/
+#include &lt;stdlib.h>
+#include &lt;string.h>
+
+<a name="anchor-5"></a>/*--------------------------------------------------------------------*\
+Application includes
+\*--------------------------------------------------------------------*/
+#include &quot;TestError.h&quot;
+#include &quot;TestFiletypes.h&quot;
+<a name="anchor-6"></a>#include &quot;UtilFiles.h&quot;
+#include &quot;UtilMessage.h&quot;
+#include &quot;UtilCollect.h&quot;
+#include &quot;UtilTree.h&quot;
+#include &quot;UtilMenu.h&quot;
+<a name="anchor-7"></a>#include &quot;UtilString.h&quot;
+#include &lt;ProTKRunTime.h>
+#include &lt;ProMessage.h>
+#include &lt;PTApplsUnicodeUtils.h>
+#include &lt;ProTKRunTime.h>
+<a name="anchor-8"></a>#include &lt;ProExpldstate.h>
+/*--------------------------------------------------------------------*\
+Application macros
+\*--------------------------------------------------------------------*/
+
+<a name="anchor-9"></a>/*--------------------------------------------------------------------*\
+Application data types
+\*--------------------------------------------------------------------*/
+
+/*--------------------------------------------------------------------*\
+<a name="anchor-10"></a>Application global/external data
+\*--------------------------------------------------------------------*/
+
+/*====================================================================*\
+  Function : ProUtilProcstepDataGet
+<a name="anchor-11"></a>  Purpose  : Get value data 
+\*====================================================================*/
+
+ProError ProUtilProcstepDataGet (
+    ProProcstep *procstep,      /* Pointer on  ProProcstep type element */
+<a name="anchor-12"></a>    int element_id,             /* id_elem                              */
+    ProValueData **valuedata)   /* ProArray                             */
+{
+    ProValue *p_values;
+    ProElement elem_tree, p_element;
+<a name="anchor-13"></a>    ProElempathItem elempathitem;
+    int path_size = 1, multi_size, i;
+    ProError err;
+    ProValueData pval_data;
+    ProValueDataType elem_type;
+<a name="anchor-14"></a>    ProBoolean is_multival;
+    ProValueData value_data;
+    
+/*-------------------------------------------------------------------------*\
+    Get  tree element
+<a name="anchor-15"></a>\*-------------------------------------------------------------------------*/
+
+    elempathitem.type = PRO_ELEM_PATH_ITEM_TYPE_ID;
+    elempathitem.path_item.elem_id = element_id;
+    
+<a name="anchor-16"></a>    err = ProFeatureElemtreeExtract ((ProFeature*)procstep, NULL, PRO_FEAT_EXTRACT_NO_OPTS, &amp;elem_tree);
+    TEST_CALL_REPORT(&quot;ProFeatureElemtreeExtract()&quot;,
+		     &quot;ProUtilProcstepDataGet&quot;, err, err != PRO_TK_NO_ERROR); 
+
+    err = ProUtilElemtreeElementGet (elem_tree, &amp;elempathitem,
+<a name="anchor-17"></a>				     path_size, &amp;p_element);
+   
+    if (err != PRO_TK_NO_ERROR)
+	return (err);
+
+<a name="anchor-18"></a>/*-------------------------------------------------------------------------*\
+    Get  element values
+\*-------------------------------------------------------------------------*/
+    err = ProElementIsMultival(p_element, NULL, &amp;is_multival);
+    if (is_multival == PRO_B_TRUE)
+<a name="anchor-19"></a>    {
+        err = ProArrayAlloc(0, sizeof(ProValue),
+            1, (ProArray*)&amp;p_values);
+        TEST_CALL_REPORT(&quot;ProArrayAlloc()&quot;,
+            &quot;ProUtilProcstepDataGet&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-20"></a>
+        err = ProElementValuesGet(p_element, &amp;p_values);
+        TEST_CALL_REPORT(&quot;ProElementValuesGet()&quot;,
+            &quot;ProUtilProcstepDataGet&quot;, err, err != PRO_TK_NO_ERROR);
+        err = ProArraySizeGet((ProArray)p_values, &amp;multi_size);
+<a name="anchor-21"></a>        TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+            &quot;ProUtilProcstepDataGet&quot;, err, err != PRO_TK_NO_ERROR);
+
+        for (i = 0; i &lt; multi_size; i++)
+        {
+<a name="anchor-22"></a>            err = ProValueDataGet(p_values[i], &amp;pval_data);
+            TEST_CALL_REPORT(&quot;ProValueDataGet()&quot;,
+                &quot;ProUtilProcstepDataGet&quot;, err, err != PRO_TK_NO_ERROR);
+
+            err = ProArrayObjectAdd((ProArray*)valuedata,
+<a name="anchor-23"></a>                0, 1, (void*)&amp;pval_data);
+            TEST_CALL_REPORT(&quot;ProArrayObjectAdd()&quot;,
+                &quot;ProUtilProcstepDataGet&quot;, err, err != PRO_TK_NO_ERROR);
+        }
+
+<a name="anchor-24"></a>        err = ProArrayFree((ProArray*)&amp;p_values);
+        TEST_CALL_REPORT(&quot;ProArrayFree()&quot;,
+            &quot;ProUtilProcstepDataGet&quot;, err, err != PRO_TK_NO_ERROR);
+    }
+    else
+<a name="anchor-25"></a>    {
+        err = ProElementValuetypeGet(p_element, &amp;elem_type);
+        if (err == PRO_TK_NO_ERROR)
+        {
+            switch (elem_type)
+<a name="anchor-26"></a>            {
+                case PRO_VALUE_TYPE_TRANSFORM:
+                {
+                    ProMatrix elem_value;
+                    err = ProElementTransformGet(p_element,(ProElementTransformOptions)NULL, elem_value);
+<a name="anchor-27"></a>                    if (err == PRO_TK_NO_ERROR)
+                    {
+                        value_data.type = PRO_VALUE_TYPE_TRANSFORM;
+                        err = ProValuedataTransformSet(&amp;value_data, elem_value);
+                        err = ProArrayObjectAdd((ProArray*)valuedata, 0, 1, (void*)&amp;value_data);
+<a name="anchor-28"></a>                    }
+                    break;
+                }
+                case PRO_VALUE_TYPE_INT:
+                {
+<a name="anchor-29"></a>                    int elem_value;
+                    err = ProElementIntegerGet(p_element, (ProElementIntegerOptions)NULL, &amp;elem_value);
+                    if (err == PRO_TK_NO_ERROR)
+                    {
+                        value_data.type = PRO_VALUE_TYPE_INT;
+<a name="anchor-30"></a>                        value_data.v.i = elem_value;
+                        err = ProArrayObjectAdd((ProArray*)valuedata, 0, 1, (void*)&amp;value_data);
+                    }
+                    break;
+                }
+<a name="anchor-31"></a>                case PRO_VALUE_TYPE_DOUBLE:
+                {
+                    double dbl_val;
+                    err = ProElementDoubleGet(p_element, (ProElementDoubleOptions)NULL, &amp;dbl_val);
+                    if (err == PRO_TK_NO_ERROR)
+<a name="anchor-32"></a>                    {
+                        value_data.type = PRO_VALUE_TYPE_DOUBLE;
+                        value_data.v.d = dbl_val;
+                        err = ProArrayObjectAdd((ProArray*)valuedata, 0, 1, (void*)&amp;value_data);
+                    }
+<a name="anchor-33"></a>                    break;
+                }
+                case PRO_VALUE_TYPE_STRING:
+                {
+                    char* str_value;
+<a name="anchor-34"></a>                    err = ProElementStringGet(p_element, (ProElementStringOptions)NULL, &amp;str_value);
+                    if (err == PRO_TK_NO_ERROR)
+                    {
+                        value_data.type = PRO_VALUE_TYPE_STRING;
+                        err = ProValuedataStringSet(&amp;value_data, (char*)str_value);
+<a name="anchor-35"></a>                        err = ProArrayObjectAdd((ProArray*)valuedata, 0, 1, (void*)&amp;value_data);
+                    }
+                    break;
+                }
+                case PRO_VALUE_TYPE_WSTRING:
+<a name="anchor-36"></a>                {
+                    wchar_t* str_value;
+                    err = ProElementWstringGet(p_element, (ProElementWstringOptions)NULL, &amp;str_value);
+                    if (err == PRO_TK_NO_ERROR)
+                    {
+<a name="anchor-37"></a>                        value_data.type = PRO_VALUE_TYPE_WSTRING;
+                        err = ProValuedataWstringSet(&amp;value_data, str_value);
+                        err = ProArrayObjectAdd((ProArray*)valuedata, 0, 1, (void*)&amp;value_data);
+                    }
+                    break;
+<a name="anchor-38"></a>                }
+                case PRO_VALUE_TYPE_BOOLEAN:
+                {
+                    ProBoolean elem_value;
+                    err = ProElementBooleanGet(p_element, (ProElementBooleanOptions)NULL, &amp;elem_value);
+<a name="anchor-39"></a>                    if (err == PRO_TK_NO_ERROR)
+                    {
+                        value_data.type = PRO_VALUE_TYPE_BOOLEAN;
+                        value_data.v.b = elem_value;
+                        err = ProArrayObjectAdd((ProArray*)valuedata, 0, 1, (void*)&amp;value_data);
+<a name="anchor-40"></a>                    }
+                    break;
+                }
+            }
+        }
+<a name="anchor-41"></a>    }     
+    return (err);
+}
+ 
+/*====================================================================*\
+<a name="anchor-42"></a>  Function : ProUtilProcstepTypeGet
+  Purpose  : Get process step type 
+\*====================================================================*/
+
+ProError ProUtilProcstepTypeGet (int n_type,
+<a name="anchor-43"></a>				 ProProcstep *procstep,
+				 char (*step_type)[2][13])
+{
+    ProError err= PRO_TK_NO_ERROR, status;
+    ProValueData *valuedata;
+<a name="anchor-44"></a>    int n_array;
+    
+    switch (n_type)
+    {
+	case PRO_PROCSTEP_ASSEMBLE :
+<a name="anchor-45"></a>	    ProUtilstrcpy((*step_type)[0], &quot;Assemble&quot;);
+	    ProUtilstrcpy((*step_type)[1], &quot;ASSEMBLED&quot;);
+	    break;
+	case PRO_PROCSTEP_DISASSEMBLE :
+	    ProUtilstrcpy((*step_type)[0], &quot;Disassemble&quot;);
+<a name="anchor-46"></a>	    ProUtilstrcpy((*step_type)[1], &quot;DISASSEMBLED&quot;);
+	    break;
+	case PRO_PROCSTEP_REASSEMBLE :
+	    ProUtilstrcpy((*step_type)[0], &quot;Reassemble&quot;);
+	    ProUtilstrcpy((*step_type)[1], &quot;REASSEMBLED&quot;);
+<a name="anchor-47"></a>	    break;
+	case PRO_PROCSTEP_REPOSITION :
+	    ProUtilstrcpy((*step_type)[0], &quot;Reposition&quot;);
+	    ProUtilstrcpy((*step_type)[1], &quot;REPOSITIONED&quot;);
+	    break;
+<a name="anchor-48"></a>	case PRO_PROCSTEP_SURFACE :
+	    ProUtilstrcpy((*step_type)[0], &quot;Surface&quot;);
+	    ProUtilstrcpy((*step_type)[1], &quot;Surface&quot;);
+	    break;
+	case PRO_PROCSTEP_VOLUME :
+<a name="anchor-49"></a>	    ProUtilstrcpy((*step_type)[0], &quot;Volume&quot;);
+	    ProUtilstrcpy((*step_type)[1], &quot;Volume&quot;);
+	    break;
+	case PRO_PROCSTEP_MFG_MODEL : 
+	    ProUtilstrcpy((*step_type)[0], &quot;Mfg_model&quot;);
+<a name="anchor-50"></a>	    ProUtilstrcpy((*step_type)[1], &quot;Mfg_model&quot;);
+	    break;
+	case PRO_PROCSTEP_GENERAL :
+	    ProUtilstrcpy((*step_type)[0], &quot;General&quot;);
+
+<a name="anchor-51"></a>	    err = ProArrayAlloc (0, sizeof(ProValueData),
+				 1, (ProArray*)&amp;valuedata);
+	    TEST_CALL_REPORT(&quot;ProArrayAlloc()&quot;, 
+			     &quot;ProUtilProcstepTypeGet&quot;,
+			     err, err != PRO_TK_NO_ERROR);
+<a name="anchor-52"></a>	    
+	    err = ProUtilProcstepDataGet (procstep,
+					  PRO_E_GEN_STEP_TYPE,
+					  &amp;valuedata);
+	    status = ProArraySizeGet ((ProArray)valuedata, &amp;n_array);
+<a name="anchor-53"></a>	    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+			     &quot;ProUtilProcstepTypeGet&quot;, status,
+			     status != PRO_TK_NO_ERROR);
+
+	    if (err == PRO_TK_NO_ERROR &amp;&amp; n_array != 0)
+<a name="anchor-54"></a>		ProWstringToString ((*step_type)[1], valuedata[0].v.w);
+
+	    err = ProArrayFree ((ProArray*)&amp;valuedata);
+	    TEST_CALL_REPORT(&quot;ProArrayFree()&quot;, 
+			     &quot;ProUtilProcstepTypeGet&quot;,
+<a name="anchor-55"></a>			     err, err != PRO_TK_NO_ERROR);
+	    
+	    break;
+	default:
+	    ProUtilstrcpy((*step_type)[0], &quot;unknow&quot;);
+<a name="anchor-56"></a>	}
+    return err;
+}
+
+/*====================================================================*\
+<a name="anchor-57"></a>  Function : ProTestSetStep
+  Purpose  : Select and set active process step 
+\*====================================================================*/
+ProError ProTestSetStep (
+    ProAppData model,
+<a name="anchor-58"></a>    int var2)
+{
+    ProSolid solid = *((ProSolid*)model);
+    ProError err;
+    ProCharLine str;
+<a name="anchor-59"></a>    wchar_t **w_strings, **p_sel;
+    ProName w_title;
+    ProProcstep *p_steps, procstep, active;
+    int n_steps, i, sel, n_sel, id;
+
+<a name="anchor-60"></a>/*-------------------------------------------------------------------------*\
+    Find all process steps in the model
+\*-------------------------------------------------------------------------*/
+
+    err = ProUtilCollectProcstep(solid, &amp;p_steps);
+<a name="anchor-61"></a>    if (err != PRO_TK_NO_ERROR)
+	return (PRO_TK_NO_ERROR);
+
+    err = ProArraySizeGet((ProArray)p_steps, &amp;n_steps);
+    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;, 
+<a name="anchor-62"></a>			    &quot;ProTestProcstep&quot;, err, err != PRO_TK_NO_ERROR);
+    if (n_steps &lt;= 0)
+	return (PRO_TK_NO_ERROR);
+
+/*-------------------------------------------------------------------------*\
+<a name="anchor-63"></a>   Create a menu for select active step 
+\*-------------------------------------------------------------------------*/
+    w_strings = (wchar_t**)calloc(n_steps+1, sizeof(wchar_t*));
+    for (i=0; i&lt;n_steps; i++)
+    {
+<a name="anchor-64"></a>	w_strings[i] = (wchar_t*)calloc(1, sizeof(ProName));
+	ProTKSprintf(str, &quot;Step %d&quot;, i+1);
+	ProStringToWstring(w_strings[i], str);
+    } 
+    w_strings[n_steps] = (wchar_t*)calloc(1, sizeof(ProName));
+<a name="anchor-65"></a>
+
+    ProStringToWstring(w_title, (char *)&quot;Steps&quot;); 
+    ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select a step&quot;);
+
+<a name="anchor-66"></a>    err = ProMenuStringsSelect(w_title, w_strings, 1, NULL, &amp;p_sel, &amp;n_sel);
+    TEST_CALL_REPORT(&quot;ProMenuStringsSelect()&quot;, 
+			    &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+
+    if (err == PRO_TK_NO_ERROR)
+<a name="anchor-67"></a>    {
+	for (i=0; i&lt;=n_steps; i++)
+	    if (ProUtilWstrCmp(w_strings[i], p_sel[0])==0)
+		break;
+	sel = i;
+<a name="anchor-68"></a>    }
+    
+/*-------------------------------------------------------------------------*\
+   Free allocated memory 
+\*-------------------------------------------------------------------------*/
+<a name="anchor-69"></a>    for (i=0; i&lt;n_steps+1; i++)
+	free(w_strings[i]);
+    free(w_strings);
+
+    if (err != PRO_TK_NO_ERROR || sel>n_steps)
+<a name="anchor-70"></a>	return (PRO_TK_NO_ERROR);
+   
+/*-------------------------------------------------------------------------*\
+   Init procstep 
+\*-------------------------------------------------------------------------*/
+<a name="anchor-71"></a>    if (sel&lt;n_steps)
+    {
+	err = ProProcstepInit(solid, sel+1, PRO_VALUE_UNUSED, &amp;procstep);
+	TEST_CALL_REPORT(&quot;ProProcstepInit()&quot;, 
+			    &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-72"></a>	ProTKSprintf(str, &quot;Selected step has Id = %d&quot;, procstep.id);
+	ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, str);
+    }
+    else
+    {
+<a name="anchor-73"></a>	ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Enter proc step Id [QUIT]:&quot;);
+	err = ProMessageIntegerRead(NULL, &amp;id);
+	TEST_CALL_REPORT(&quot;ProMessageIntegerRead()&quot;, 
+			    &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+	if (err != PRO_TK_NO_ERROR)
+<a name="anchor-74"></a>	    return (PRO_TK_NO_ERROR);
+
+	err = ProProcstepInit(solid, PRO_VALUE_UNUSED, id, &amp;procstep);
+	TEST_CALL_REPORT(&quot;ProProcstepInit()&quot;, 
+			    &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-75"></a>
+    }
+
+/*-------------------------------------------------------------------------*\
+   Compare with current active step 
+<a name="anchor-76"></a>\*-------------------------------------------------------------------------*/
+    err = ProProcstepActiveGet(solid, &amp;active);
+    TEST_CALL_REPORT(&quot;ProProcstepActiveGet()&quot;, 
+			    &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+    if (active.id == procstep.id &amp;&amp; err == PRO_TK_NO_ERROR)
+<a name="anchor-77"></a>	ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Selected step already active&quot;);
+    else 
+    {
+/*-------------------------------------------------------------------------*\
+  Set new set 
+<a name="anchor-78"></a>\*-------------------------------------------------------------------------*/
+	err = ProProcstepActiveSet(solid, &amp;procstep);
+	TEST_CALL_REPORT(&quot;ProProcstepActiveSet()&quot;, 
+			    &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+	if (err == PRO_TK_NO_ERROR)
+<a name="anchor-79"></a>	    ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Active step set successfully&quot;);
+			    
+	err = ProSolidRegenerate(solid, (int)PRO_REGEN_ALLOW_CONFIRM);
+
+    	TEST_CALL_REPORT(&quot;ProSolidRegenerate()&quot;, 
+<a name="anchor-80"></a>			    &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+#ifndef PT_PRODUCTS_BUILD
+	err = ProSolidDisplay(solid);
+    	TEST_CALL_REPORT(&quot;ProSolidDisplay()&quot;, 
+			    &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-81"></a>#endif
+    }
+    
+/*-------------------------------------------------------------------------*\
+   Activate or Unactivate Next#step and Previous#step buttons
+<a name="anchor-82"></a>\*-------------------------------------------------------------------------*/
+    err = ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;, (char *)&quot;Previous step&quot;,
+			       p_steps[0].id != procstep.id);
+    err = ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;, (char *)&quot;Next step&quot;, 
+			       p_steps[n_steps-1].id != procstep.id);
+<a name="anchor-83"></a>    err = ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;, (char *)&quot;Info&quot;, 1);
+    
+    err = ProArrayFree((ProArray*)&amp;p_steps);
+    TEST_CALL_REPORT(&quot;ProArrayFree()&quot;, 
+		     &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-84"></a>
+    return(PRO_TK_NO_ERROR);
+}
+
+/*====================================================================*\
+<a name="anchor-85"></a>  Function : ProTestStep
+  Purpose  : Set next process step to be active 
+\*====================================================================*/
+ProError ProTestStep (
+    ProAppData model,
+<a name="anchor-86"></a>    int flag)
+{
+    ProProcstep active, *p_steps;
+    ProError err;
+    ProSolid solid = *((ProSolid*)model);
+<a name="anchor-87"></a>    int n_steps, des = 1, i;
+    
+    if (!flag)
+	des = -1;
+/*-------------------------------------------------------------------------*\
+<a name="anchor-88"></a>    Find all process steps in the model
+\*-------------------------------------------------------------------------*/
+    
+    err = ProUtilCollectProcstep(solid, &amp;p_steps);
+    if (err != PRO_TK_NO_ERROR)
+<a name="anchor-89"></a>	return (PRO_TK_NO_ERROR);
+
+    err = ProArraySizeGet((ProArray)p_steps, &amp;n_steps);
+    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+		     &quot;ProTestStep&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-90"></a>         
+    err = ProProcstepActiveGet (solid, &amp;active);
+    TEST_CALL_REPORT(&quot;ProProcstepActiveGet()&quot;,
+		     &quot;ProTestStep&quot;, err, err != PRO_TK_NO_ERROR);
+		     
+<a name="anchor-91"></a>    if (err != PRO_TK_NO_ERROR)
+    {
+	active = p_steps[0];
+	des = 0;
+    }
+<a name="anchor-92"></a>    err = ProProcstepNumberGet(solid, &amp;active, &amp;i);
+    TEST_CALL_REPORT(&quot;ProProcstepNumberGet()&quot;,
+		     &quot;ProTestStep&quot;, err, err != PRO_TK_NO_ERROR);
+    i+=des - 1;
+    err = ProProcstepActiveSet(solid, &amp;p_steps[i]);
+<a name="anchor-93"></a>    TEST_CALL_REPORT(&quot;ProProcstepActiveSet()&quot;,
+		     &quot;ProTestStep&quot;, err, err != PRO_TK_NO_ERROR);
+    
+    err = ProSolidRegenerate(solid, (int)PRO_REGEN_ALLOW_CONFIRM);
+
+<a name="anchor-94"></a>    TEST_CALL_REPORT(&quot;ProSolidRegenerate()&quot;, 
+		     &quot;ProTestStep&quot;, err, err != PRO_TK_NO_ERROR);
+#ifndef PT_PRODUCTS_BUILD
+    err = ProSolidDisplay(solid);
+    TEST_CALL_REPORT(&quot;ProSolidDisplay()&quot;, 
+<a name="anchor-95"></a>		     &quot;ProTestStep&quot;, err, err != PRO_TK_NO_ERROR);
+#endif
+    
+/*-------------------------------------------------------------------------*\
+   Activate or Unactivate Next#step and Previous#step buttons
+<a name="anchor-96"></a>\*-------------------------------------------------------------------------*/
+    ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;, (char *)&quot;Previous step&quot;, i>0);
+    ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;, (char *)&quot;Next step&quot;, i+1&lt;n_steps);
+    ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;, (char *)&quot;Info&quot;, 1);
+    
+<a name="anchor-97"></a>    err = ProArrayFree((ProArray*)&amp;p_steps);
+    
+    return(PRO_TK_NO_ERROR);    
+}
+
+<a name="anchor-98"></a>/*====================================================================*\
+  Function : ProTestInfo
+  Purpose  : Get info for current process step 
+\*====================================================================*/
+ProError ProTestInfo (ProAppData model, int var2)
+<a name="anchor-99"></a>{
+    char messagefile[] = &quot;teststeps.inf&quot;, sname[PRO_MDLNAME_SIZE],
+	stype[2][13], msg_str[PRO_LINE_SIZE], strout[PRO_PATH_SIZE],
+	*sign_eq = (char *)&quot;======================================================&quot;,
+	*sign_ln = (char *)&quot;------------------------------------------------------&quot;,
+<a name="anchor-100"></a>	s_description[1000];
+    FILE *pfile;
+    ProProcstep procstep;
+    ProError err, status;
+    ProSolid solid = (*(ProSolid*)model);
+<a name="anchor-101"></a>    ProValueData *valuedata;
+    ProModelitem model_item;
+    wchar_t msgfile[PRO_NAME_SIZE], mdl_wname[PRO_MDLNAME_SIZE];
+    int n_step, str_len, i, size_array, n_gen, element_id;
+    ProExpldstate expld_state;
+<a name="anchor-102"></a>    ProSimprep simp_rep;
+        
+    pfile = (FILE *)PTApplsUnicodeFopen (messagefile, &quot;w&quot;);
+    err = ProArrayAlloc (0, sizeof(ProValueData),
+			 1, (ProArray*)&amp;valuedata);
+<a name="anchor-103"></a>    TEST_CALL_REPORT(&quot;ProArrayAlloc()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+    
+/*-------------------------------------------------------------------------*\
+    Get model name 
+<a name="anchor-104"></a>\*-------------------------------------------------------------------------*/
+    err = ProMdlMdlnameGet ((ProMdl)solid, mdl_wname);
+    ProWstringToString (sname, mdl_wname);
+    ProTKSprintf(strout, &quot;PROCESS NAME = %s\n&quot;, sname);
+    strncat(strout, sign_eq, strlen(strout)-1);
+<a name="anchor-105"></a>    ProTKFprintf(pfile,&quot;\n%s\n\n&quot;, strout);
+    
+/*-------------------------------------------------------------------------*\
+    Get active process it step type and step number
+\*-------------------------------------------------------------------------*/
+<a name="anchor-106"></a>    
+    err = ProProcstepActiveGet (solid, &amp;procstep); 
+    TEST_CALL_REPORT(&quot;ProProcstepActiveGet()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+
+<a name="anchor-107"></a>    err = ProProcstepNumberGet (solid, &amp;procstep, &amp;n_step);
+    TEST_CALL_REPORT(&quot;ProProcstepNumberGet()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+  
+    err = ProUtilProcstepDataGet (&amp;procstep, PRO_E_PROCESS_STEP_TYPE,
+<a name="anchor-108"></a>				  &amp;valuedata);
+
+    status = ProArraySizeGet ((ProArray)valuedata, &amp;size_array);
+    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+		     &quot;ProTestInfo&quot;, status, status != PRO_TK_NO_ERROR);
+<a name="anchor-109"></a>
+    if (err == PRO_TK_NO_ERROR &amp;&amp; size_array != 0)
+	err = ProUtilProcstepTypeGet (valuedata[0].v.i, &amp;procstep, &amp;stype);
+   
+    n_gen = valuedata[0].v.i == PRO_PROCSTEP_GENERAL ? 1:0;
+<a name="anchor-110"></a>    
+    ProTKSprintf(strout, &quot;STEP %d: %s&quot;, n_step, stype[n_gen]);
+    str_len = strlen(strout);
+    ProUtilstrncpy(msg_str, sign_ln, str_len);
+    msg_str[str_len]='\0';
+<a name="anchor-111"></a>    ProTKFprintf(pfile,&quot; %s\n %s\n %s&quot;, msg_str, strout, msg_str);
+
+    err = ProArraySizeSet ((ProArray*)&amp;valuedata, 0);
+    TEST_CALL_REPORT(&quot;ProArraySizeSet()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-112"></a>		     
+/*-------------------------------------------------------------------------*\
+    Get components
+\*-------------------------------------------------------------------------*/
+
+<a name="anchor-113"></a>    if (n_gen)
+    {	
+	element_id = PRO_E_GEN_STEP_REFS;
+	ProTKFprintf(pfile, &quot;\n\n ITEM REFERENCED\n&quot;);
+    }
+<a name="anchor-114"></a>    else
+    {
+	ProTKFprintf(pfile, &quot;\n\n COMPONENTS %s\n&quot;, stype[1]);
+	element_id = PRO_E_COMPONENTS;
+    }
+<a name="anchor-115"></a>    
+    err = ProUtilProcstepDataGet (&amp;procstep, element_id, &amp;valuedata); 
+
+    status = ProArraySizeGet ((ProArray)valuedata, &amp;size_array);
+    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+<a name="anchor-116"></a>		     &quot;ProTestInfo&quot;, status, status != PRO_TK_NO_ERROR);
+
+    if (err == PRO_TK_NO_ERROR &amp;&amp; size_array != 0)
+    {
+	for (i=size_array-1; i>=0; i--)
+<a name="anchor-117"></a>	{
+	    err = ProSelectionModelitemGet (valuedata[i].v.r, &amp;model_item);
+	    TEST_CALL_REPORT(&quot;ProSelectionModelitemGet()&quot;, 
+	    	&quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR &amp;&amp;
+		err != PRO_TK_BAD_INPUTS);
+<a name="anchor-118"></a>
+	    ProUtilstrcpy(sname, &quot;*&quot;);	    
+	    if (err == PRO_TK_NO_ERROR)
+	    {	    
+		err = ProMdlMdlnameGet (model_item.owner, mdl_wname);
+<a name="anchor-119"></a>		TEST_CALL_REPORT(&quot;ProMdlMdlnameGet()&quot;, 
+			     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+		ProWstringToString (sname, mdl_wname);
+	    }	    
+	    ProTKFprintf (pfile, &quot;    %s\n&quot;, sname);
+<a name="anchor-120"></a>	}
+    }
+    else
+	ProTKFprintf(pfile, &quot;    None\n&quot;); 
+
+<a name="anchor-121"></a>    err = ProArraySizeSet((ProArray*)&amp;valuedata, 0);
+    TEST_CALL_REPORT(&quot;ProArraySizeSet()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+		    	    
+/*-------------------------------------------------------------------------*\
+<a name="anchor-122"></a>    Get Abreviated Description
+\*-------------------------------------------------------------------------*/
+    err = ProUtilProcstepDataGet (&amp;procstep, PRO_E_DESCRIPTION, &amp;valuedata);
+
+    status = ProArraySizeGet ((ProArray)valuedata, &amp;size_array);
+<a name="anchor-123"></a>    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+		     &quot;ProTestInfo&quot;, status, status != PRO_TK_NO_ERROR);
+ 
+    if (err == PRO_TK_NO_ERROR &amp;&amp; size_array != 0)
+    {
+<a name="anchor-124"></a>	ProWstringToString (s_description, valuedata[size_array-1].v.w);
+	if (size_array > 1)
+	    ProUtilstrcat (s_description, &quot;...&quot;);
+    }
+    else
+<a name="anchor-125"></a>	ProUtilstrcpy (s_description, &quot;No description&quot;);
+
+    ProTKFprintf (pfile, &quot;\n ABREVIATED DESCRIPTION\n    %s\n&quot;, s_description);
+
+    err = ProArraySizeSet ((ProArray*)&amp;valuedata, 0);
+<a name="anchor-126"></a>    TEST_CALL_REPORT(&quot;ProArrayObjectRemove()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+	
+/*-------------------------------------------------------------------------*\
+     Get Time Estimate
+<a name="anchor-127"></a>\*-------------------------------------------------------------------------*/
+
+    err = ProUtilProcstepDataGet (&amp;procstep, PRO_E_TIME_ESTIMATE, &amp;valuedata);
+
+    status = ProArraySizeGet ((ProArray)valuedata, &amp;size_array);
+<a name="anchor-128"></a>    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+		     &quot;ProTestInfo&quot;, status, status != PRO_TK_NO_ERROR);
+
+    if ((err == PRO_TK_NO_ERROR) &amp;&amp; (valuedata[0].v.d > 0.0) &amp;&amp; size_array != 0)
+	ProTKFprintf (pfile, &quot;\n TIME ESTIMATE\n    %f HOURS\n&quot;, valuedata[0].v.d); 
+<a name="anchor-129"></a>    else
+	ProTKFprintf (pfile, &quot;\n TIME ESTIMATE\n    No assigned\n&quot;);
+
+    err = ProArraySizeSet ((ProArray*)&amp;valuedata, 0);
+    TEST_CALL_REPORT(&quot;ProArraySizeSet()&quot;, 
+<a name="anchor-130"></a>		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+	
+/*-------------------------------------------------------------------------*\
+    Get Cost Estimate
+\*-------------------------------------------------------------------------*/
+<a name="anchor-131"></a>
+    err = ProUtilProcstepDataGet (&amp;procstep, PRO_E_COST_ESTIMATE, &amp;valuedata);
+    
+    status = ProArraySizeGet ((ProArray)valuedata, &amp;size_array);
+    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+<a name="anchor-132"></a>		     &quot;ProTestInfo&quot;, status, status != PRO_TK_NO_ERROR);
+
+    if ((err == PRO_TK_NO_ERROR) &amp;&amp; (valuedata[0].v.d != 0.0) &amp;&amp; size_array != 0)
+	ProTKFprintf (pfile, &quot;\n COST ESTIMATE\n    %f\n&quot;, valuedata[0].v.d); 
+    else
+<a name="anchor-133"></a>	ProTKFprintf (pfile, &quot;\n COST ESTIMATE\n    Not Assigned\n&quot;);
+
+    err = ProArraySizeSet ((ProArray*)&amp;valuedata, 0);
+    TEST_CALL_REPORT(&quot;ProArraySizeSet()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-134"></a>	
+/*-------------------------------------------------------------------------*\
+    Get Simplfd Rep
+\*-------------------------------------------------------------------------*/
+
+<a name="anchor-135"></a>    err = ProUtilProcstepDataGet (&amp;procstep, PRO_E_SIMPLFD_REP,&amp;valuedata);
+
+    status = ProArraySizeGet ((ProArray)valuedata, &amp;size_array);
+    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+		     &quot;ProTestInfo&quot;, status, status != PRO_TK_NO_ERROR);
+<a name="anchor-136"></a>
+#ifndef PT_PRODUCTS_BUILD
+    if (err == PRO_TK_NO_ERROR &amp;&amp; size_array != 0 &amp;&amp; valuedata[0].v.i != -1)
+    {
+	err = ProSimprepInit (NULL, valuedata[0].v.i, solid, &amp;simp_rep);
+<a name="anchor-137"></a>	TEST_CALL_REPORT(&quot;ProSimprepInit()&quot;, 
+			 &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+	err = ProModelitemNameGet ((ProModelitem*)&amp;simp_rep, mdl_wname);
+	TEST_CALL_REPORT(&quot;ProModelitemNameGet()&quot;, 
+			 &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-138"></a>	ProWstringToString (strout, mdl_wname);
+    }
+    else
+#endif
+	ProUtilstrcpy (strout, &quot;No Assigned&quot;);
+<a name="anchor-139"></a>
+    ProTKFprintf (pfile, &quot;\n SIMPLIFIED REPRESENTATION\n    %s\n&quot;, strout);
+
+    err = ProArraySizeSet((ProArray*)&amp;valuedata, 0);
+    TEST_CALL_REPORT(&quot;ProArraySizeSet()&quot;, 
+<a name="anchor-140"></a>		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+	
+/*-------------------------------------------------------------------------*\
+    Get Explode State
+\*-------------------------------------------------------------------------*/
+<a name="anchor-141"></a>
+    err = ProUtilProcstepDataGet (&amp;procstep, PRO_E_EXPLODE_STATE,&amp;valuedata);
+
+    status = ProArraySizeGet ((ProArray)valuedata, &amp;size_array);
+    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+<a name="anchor-142"></a>		     &quot;ProTestInfo&quot;, status, status != PRO_TK_NO_ERROR);
+
+    if (err == PRO_TK_NO_ERROR &amp;&amp; size_array != 0)
+    {
+	ProExpldstateActiveGet (solid, &amp;expld_state);
+<a name="anchor-143"></a>	err = ProModelitemNameGet ((ProModelitem*)&amp;expld_state, mdl_wname);
+	TEST_CALL_REPORT(&quot;ProModelitemNameGet()&quot;, 
+			 &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+	ProWstringToString (strout, mdl_wname);
+    }
+<a name="anchor-144"></a>    else
+	ProUtilstrcpy (strout, &quot;No Explode&quot;);
+
+    ProTKFprintf (pfile, &quot;\n EXPLODE STATE\n    %s\n&quot;, strout);
+    
+<a name="anchor-145"></a>    err = ProArraySizeSet ((ProArray*)&amp;valuedata, 0);
+    TEST_CALL_REPORT(&quot;ProArraySizeSet()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+	
+/*-------------------------------------------------------------------------*\
+<a name="anchor-146"></a>    Get Full Description
+\*-------------------------------------------------------------------------*/
+    err = ProUtilProcstepDataGet (&amp;procstep, PRO_E_DESCRIPTION, &amp;valuedata);
+
+    status = ProArraySizeGet ((ProArray)valuedata, &amp;size_array);
+<a name="anchor-147"></a>    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;,
+		     &quot;ProTestInfo&quot;, status, status != PRO_TK_NO_ERROR);
+
+    ProUtilstrcpy (s_description, &quot;&quot;);
+    if (err == PRO_TK_NO_ERROR &amp;&amp; size_array != 0)
+<a name="anchor-148"></a>	for (i=size_array-1; i>=0; i--)
+	{
+	    ProWstringToString (strout, valuedata[i].v.w);
+	    ProUtilstrcat (s_description, (const char*)strout);
+	    ProUtilstrcat (s_description, &quot;\n&quot;);
+<a name="anchor-149"></a>	}
+    else 
+	ProUtilstrcpy (s_description, &quot;No description&quot;); 
+
+    ProTKFprintf (pfile, &quot;\n FULL DESCRIPTION\n    %s\n&quot;, s_description);
+<a name="anchor-150"></a>     
+/*-------------------------------------------------------------------------*\
+    Display Info
+\*-------------------------------------------------------------------------*/
+    fclose (pfile);
+<a name="anchor-151"></a>
+    err = ProArrayFree ((ProArray*)&amp;valuedata);
+    TEST_CALL_REPORT(&quot;ProArrayFree()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+
+<a name="anchor-152"></a>    ProStringToWstring (msgfile, messagefile);
+
+    err = ProInfoWindowDisplay(msgfile, NULL, NULL);
+    TEST_CALL_REPORT(&quot;ProInfoWindowDisplay()&quot;, 
+		     &quot;ProTestInfo&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-153"></a>
+    return (PRO_TK_NO_ERROR);
+}
+
+/*====================================================================*\
+<a name="anchor-154"></a>  Function : ProTestProcstep
+  Purpose  :  
+\*====================================================================*/
+int ProTestProcstep()
+{
+<a name="anchor-155"></a>    ProProcstep *p_steps, active;
+    ProSolid solid;
+    ProError err;
+    int n_steps, menu_id, action;
+    const int prev = 0, next = 1;
+<a name="anchor-156"></a>
+    err = ProMdlCurrentGet((ProMdl*)&amp;solid);
+    TEST_CALL_REPORT(&quot;ProMdlCurrentGet()&quot;, 
+			    &quot;ProTestProcstep&quot;, err, err != PRO_TK_NO_ERROR);
+/*-------------------------------------------------------------------------*\
+<a name="anchor-157"></a>    Find all process steps in the model
+\*-------------------------------------------------------------------------*/
+
+    err = ProUtilCollectProcstep(solid, &amp;p_steps);
+    if (err != PRO_TK_NO_ERROR)
+<a name="anchor-158"></a>	return (0);
+
+    err = ProArraySizeGet((ProArray)p_steps, &amp;n_steps);
+    TEST_CALL_REPORT(&quot;ProArraySizeGet()&quot;, 
+			    &quot;ProTestProcstep&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-159"></a>    if (n_steps &lt;= 0)
+	return (0);
+
+/*-------------------------------------------------------------------------*\
+    Add -Step#Regen menu
+<a name="anchor-160"></a>\*-------------------------------------------------------------------------*/
+
+    ProMenuPush();
+    
+    ProMenuFileRegister ((char *)&quot;-Step Regen&quot;, (char *)&quot;playstep.mnu&quot;, &amp;menu_id);
+<a name="anchor-161"></a>    ProMenubuttonActionSet ((char *)&quot;-Step Regen&quot;, (char *)&quot;Set step&quot;,
+			    (ProMenubuttonAction)ProTestSetStep, &amp;solid, 0);
+    ProMenubuttonActionSet ((char *)&quot;-Step Regen&quot;, (char *)&quot;Previous step&quot;,
+			    (ProMenubuttonAction)ProTestStep, &amp;solid, prev);
+    ProMenubuttonActionSet ((char *)&quot;-Step Regen&quot;, (char *)&quot;Next step&quot;,
+<a name="anchor-162"></a>			    (ProMenubuttonAction)ProTestStep, &amp;solid, next);
+    ProMenubuttonActionSet ((char *)&quot;-Step Regen&quot;, (char *)&quot;Info&quot;,
+			    (ProMenubuttonAction)ProTestInfo, &amp;solid, 0);
+    ProMenubuttonActionSet ((char *)&quot;-Step Regen&quot;, (char *)&quot;Tk done -Step Regen&quot;,
+			    (ProMenubuttonAction)ProMenuDelete, NULL, 0);
+<a name="anchor-163"></a>    ProMenubuttonActionSet ((char *)&quot;-Step Regen&quot;, (char *)&quot;-Step Regen&quot;,
+			    (ProMenubuttonAction)ProMenuDelete, NULL, 0);
+
+    err = ProMenuCreate (PROMENUTYPE_MAIN,(char *)&quot;-Step Regen&quot;, &amp;menu_id );
+
+<a name="anchor-164"></a>
+    err = ProProcstepActiveGet (solid, &amp;active);
+    TEST_CALL_REPORT(&quot;ProProcstepActiveGet()&quot;,
+		     &quot;ProtestSetStep&quot;, err, err != PRO_TK_NO_ERROR);
+
+<a name="anchor-165"></a>    ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;,(char *)&quot;Previous step&quot;,
+			       p_steps[0].id != active.id &amp;&amp;
+			       err == PRO_TK_NO_ERROR);
+    ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;, (char *)&quot;Next step&quot;,
+			       p_steps[n_steps-1].id != active.id);
+<a name="anchor-166"></a>    ProUtilMenubuttonActivate ((char *)&quot;-Step Regen&quot;, (char *)&quot;Info&quot;, err == PRO_TK_NO_ERROR);
+
+    ProMenuProcess ((char *)&quot;-Step Regen&quot;, &amp;action);
+    ProMenuPop();
+            
+<a name="anchor-167"></a>    return (0);
+}
+
+</pre>
+</body>
+</html>

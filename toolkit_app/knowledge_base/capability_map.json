@@ -19,7 +19,9 @@
     "pattern",
     "round",
     "chamfer",
-    "reference_strategy"
+    "reference_strategy",
+    "direction",
+    "material_side"
   ],
   "layers": {
     "hubble": "natural language intake, validation, and hot-reload routing",
@@ -79,12 +81,12 @@
   "extrude_interfaces": {
     "plane_sketch_extrude": {
       "action": "create_plane_sketch_extrude",
-      "when_to_use": "user wants new datum planes first and the sketch must be built on the new plane before extrusion",
+      "when_to_use": "user wants one new placement datum plane first and the sketch must be built on that new plane before extrusion",
       "queue_form": "action=create_plane_sketch_extrude;profile=rectangle;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W};height={H}",
       "execution_rule": [
         "create placement datum plane",
-        "create orientation datum plane",
-        "build external sketch on the new planes",
+        "use orient_reference directly as sketch orientation reference",
+        "build external sketch on the new placement plane",
         "extrude protrusion from that sketch"
       ],
       "stable_profile": [
@@ -96,6 +98,59 @@
         "UgSktFirstFeatureCreate.c",
         "SketchFeatureCreate.c",
         "TestExtrude.c"
+      ],
+      "status": "ready"
+    },
+    "plane_sketch_extrude_cut": {
+      "action": "create_plane_sketch_extrude_cut",
+      "when_to_use": "user wants one new placement datum plane first and the sketch must be built on that new plane before a material-removing extrude cut",
+      "queue_form": "action=create_plane_sketch_extrude_cut;profile=rectangle;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};length={L};width={W};height={H};direction={side_one|side_two};material_side={side_one|side_two}",
+      "execution_rule": [
+        "create placement datum plane",
+        "use orient_reference directly as sketch orientation reference",
+        "build external sketch on the new placement plane",
+        "extrude cut from that sketch",
+        "direction controls blind depth direction",
+        "material_side controls which side of the closed loop is removed"
+      ],
+      "default_cut_region_rule": "keep material_side on the closed-sketch interior unless an explicit override is required",
+      "stable_profile": [
+        "rectangle"
+      ],
+      "official_basis": [
+        "UgDatumCreate.c",
+        "TestDtmPln.c",
+        "SketchFeatureCreate.c",
+        "TestExtrude.c",
+        "UgSktExtrusionCut.c"
+      ],
+      "status": "ready"
+    },
+    "plane_sketch_extrude_cut_json": {
+      "action": "create_plane_sketch_extrude_cut_json",
+      "when_to_use": "user wants one new placement datum plane first and remove material using an external profile_json-driven sketch cut",
+      "queue_form": "action=create_plane_sketch_extrude_cut_json;reference={place_plane};offset={d1};orient_reference={orient_plane};orient_offset={d2};height={H};profile_json_file={abs_path};direction={side_one|side_two};material_side={side_one|side_two}",
+      "execution_rule": [
+        "load profile_json_file",
+        "validate brep-2d.v1 baseline",
+        "create placement datum plane",
+        "use orient_reference directly as sketch orientation reference",
+        "build external sketch on the new placement plane",
+        "extrude blind cut from that sketch",
+        "direction controls blind depth direction",
+        "material_side controls which side of the closed loop is removed"
+      ],
+      "default_cut_region_rule": "keep material_side on the closed-sketch interior unless an explicit override is required",
+      "stable_profile": [
+        "profile_json outer loop",
+        "line edges only"
+      ],
+      "official_basis": [
+        "UgDatumCreate.c",
+        "TestDtmPln.c",
+        "SketchFeatureCreate.c",
+        "TestExtrude.c",
+        "UgSktExtrusionCut.c"
       ],
       "status": "ready"
     },

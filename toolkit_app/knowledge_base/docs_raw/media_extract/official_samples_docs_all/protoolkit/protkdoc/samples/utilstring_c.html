@@ -1,0 +1,466 @@
+<html>
+<head>
+<title>UtilString.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>
+/*--------------------------------------------------------------------*\
+Pro/TOOKIT includes
+\*--------------------------------------------------------------------*/
+#include &quot;ProToolkit.h&quot;
+<a name="anchor-2"></a>#include &quot;ProUtil.h&quot;
+/*--------------------------------------------------------------------*\
+C System includes
+\*--------------------------------------------------------------------*/
+#include &lt;ctype.h>
+<a name="anchor-3"></a>#include &lt;stdlib.h>
+/*--------------------------------------------------------------------*\
+Application includes
+\*--------------------------------------------------------------------*/
+#include &quot;UtilString.h&quot;
+<a name="anchor-4"></a>#include &quot;TestError.h&quot;
+#include &quot;PTApplsUnicodeUtils.h&quot;
+/*--------------------------------------------------------------------*\
+Application macros
+\*--------------------------------------------------------------------*/
+<a name="anchor-5"></a>
+/*--------------------------------------------------------------------*\
+Application data types
+\*--------------------------------------------------------------------*/
+
+<a name="anchor-6"></a>/*--------------------------------------------------------------------*\
+Application global/external data
+\*--------------------------------------------------------------------*/
+
+/*====================================================================*\
+<a name="anchor-7"></a>    FUNCTION :	ProUtilStrcmp()
+    PURPOSE  :	Like strcmp but case-independent
+\*====================================================================*/
+int ProUtilStrcmp(
+    char *s,
+<a name="anchor-8"></a>    char *t)
+{
+    int i = 0;
+
+    while( toupper(s[i]) == toupper(t[i]))
+<a name="anchor-9"></a>    {
+	if( s[i++] == '\0' )
+	    return(0);
+    }
+    return(s[i] - t[i]);
+<a name="anchor-10"></a>}
+
+/*====================================================================*\
+    FUNCTION :	ProUtilStrncmp()
+    PURPOSE  :	Like strncmp but case-independent
+<a name="anchor-11"></a>\*====================================================================*/
+int ProUtilStrncmp(
+    char *s,
+    char *t,
+    int n)
+<a name="anchor-12"></a>{
+    int i = 0;
+    int counter = 0;
+
+    while( toupper(s[i]) == toupper(t[i]))
+<a name="anchor-13"></a>    {
+	if(( s[i++] == '\0') || (counter++ >= n) )
+	    return(0);
+    }
+    return(s[i] - t[i]);
+<a name="anchor-14"></a>}
+
+/*====================================================================*\
+    FUNCTION :	ProUtilStringUpper()
+    PURPOSE  :	Convert a string to upper case
+<a name="anchor-15"></a>\*====================================================================*/
+void ProUtilStringUpper(
+    char *input_string,
+    char *output_string)
+{
+<a name="anchor-16"></a>    int i = 0;
+
+    while ( input_string[i] != '\0')
+    {
+	output_string[i] = (char)toupper(input_string[i]);
+<a name="anchor-17"></a>	i++;
+    }
+
+    output_string[i] = '\0';
+}
+<a name="anchor-18"></a>
+/*====================================================================*\
+    FUNCTION :	ProUtilStringLower()
+    PURPOSE  :	Convert a string to lower case
+\*====================================================================*/
+<a name="anchor-19"></a>void ProUtilStringLower(
+    char *input_string,
+    char *output_string)
+{
+    int i = 0;
+<a name="anchor-20"></a>
+    while ( input_string[i] != '\0')
+    {
+	output_string[i] = (char)tolower(input_string[i]);
+	i++;
+<a name="anchor-21"></a>    }
+
+    output_string[i] = '\0';
+}
+
+<a name="anchor-22"></a>/*====================================================================*\
+    FUNCTION :  ProUtilWstrcmp()
+    PURPOSE  :  strcmp() but for wide strings, and case-sensitive.
+\*====================================================================*/
+int ProUtilWstrcmp(
+<a name="anchor-23"></a>    wchar_t *ws1,
+    wchar_t *ws2)
+{
+  int result, status;
+
+<a name="anchor-24"></a>  status = ProWstringCompare (ws1, ws2, PRO_VALUE_UNUSED, &amp;result);
+  
+  return (result);
+}
+
+<a name="anchor-25"></a>/*====================================================================*\
+    FUNCTION :	ProUtilWstrCmp()
+    PURPOSE  :	strcmp() but for wide strings, and case-insensitive.
+\*====================================================================*/
+int ProUtilWstrCmp(
+<a name="anchor-26"></a>    wchar_t *ws1,
+    wchar_t *ws2)
+{
+  int len1, len2;
+  char* us1;
+<a name="anchor-27"></a>  char* us2;
+  int result;
+  
+  ProWstringLengthGet (ws1, &amp;len1);
+  ProWstringLengthGet (ws2, &amp;len2);
+<a name="anchor-28"></a>  
+  /* Allow extra length for wchar_t -> char conversion */
+  us1 = (char*) calloc ((4*len1+1), sizeof (char)); 
+  us2 = (char*) calloc ((4*len2+1), sizeof (char));
+  
+<a name="anchor-29"></a>  ProWstringToString (us1, ws1);
+  ProWstringToString (us2, ws2);
+
+  result = ProUtilStrcmp (us1, us2);
+
+<a name="anchor-30"></a>  free (us1);
+  free (us2);
+
+  return (result);
+}
+<a name="anchor-31"></a>
+/*====================================================================*\
+    FUNCTION :	ProUtilWstrncmp()
+    PURPOSE  :	strncmp() but for wide strings, and case-insensitive.
+\*====================================================================*/
+<a name="anchor-32"></a>int ProUtilWstrncmp(
+    wchar_t *ws1,
+    wchar_t *ws2,
+    int n)
+{
+<a name="anchor-33"></a>  int len1, len2;
+  char* us1;
+  char* us2;
+  int result;
+  
+<a name="anchor-34"></a>  ProWstringLengthGet (ws1, &amp;len1);
+  ProWstringLengthGet (ws2, &amp;len2);
+  
+  /* Allow extra length for wchar_t -> char conversion */
+  us1 = (char*) calloc ((4*len1+1), sizeof (char)); 
+<a name="anchor-35"></a>  us2 = (char*) calloc ((4*len2+1), sizeof (char));
+  
+  ProWstringToString (us1, ws1);
+  ProWstringToString (us2, ws2);
+
+<a name="anchor-36"></a>  result = ProUtilStrncmp (us1, us2, n);
+
+  free (us1);
+  free (us2);
+
+<a name="anchor-37"></a>  return (result);
+}
+
+/*====================================================================*\
+    FUNCTION :	ProUtilWstrcpy()
+<a name="anchor-38"></a>    PURPOSE  :	strcpy() but for wide strings
+\*====================================================================*/
+wchar_t *ProUtilWstrcpy(
+    wchar_t *ws1,
+    wchar_t *ws2)
+<a name="anchor-39"></a>{
+    ProWstringCopy (ws2, ws1, PRO_VALUE_UNUSED);
+
+    return (ws2);
+}
+<a name="anchor-40"></a>
+
+/*====================================================================*\
+    FUNCTION :	ProUtilStrwscmp()
+    PURPOSE  :	Compare a string to a wide string
+<a name="anchor-41"></a>\*====================================================================*/
+int ProUtilStrwscmp(
+    char *s1,
+    wchar_t *ws2)
+{
+<a name="anchor-42"></a>    wchar_t* ws1;
+    int result;
+    int len = strlen (s1);
+
+    ws1 = (wchar_t*) calloc (len + 1, sizeof (wchar_t));
+<a name="anchor-43"></a>    ProStringToWstring (ws1, s1);
+
+    result = ProUtilWstrcmp(ws1, ws2);
+
+    free (ws1);
+<a name="anchor-44"></a>
+    return (result);
+}
+
+/*====================================================================*\
+<a name="anchor-45"></a>    FUNCTION :	ProUtilStrnwscmp()
+    PURPOSE  :	strncmp() for a string and a wide string
+\*====================================================================*/
+int ProUtilStrnwscmp(
+    char *s1,
+<a name="anchor-46"></a>    wchar_t *ws2,
+    int n)
+{
+     wchar_t* ws1;
+    int result;
+<a name="anchor-47"></a>
+    ws1 = (wchar_t*) calloc (n+1, sizeof (wchar_t));
+    ProStringToWstring (ws1, s1);
+
+    result = ProUtilWstrncmp(ws1, ws2, n);
+<a name="anchor-48"></a>
+    free (ws1);
+
+    return (result);
+}
+<a name="anchor-49"></a>
+
+/*====================================================================*\
+    FUNCTION :	ProUtilWstrPrint()
+    PURPOSE  :	printf a wide string - for diagnostics
+<a name="anchor-50"></a>\*====================================================================*/
+int ProUtilWstrPrint(
+    wchar_t *ws1,
+    int width)
+{
+<a name="anchor-51"></a>    char s1[PRO_PATH_SIZE], format[10];
+
+    ProTKSprintf(format,&quot;%%-%ds&quot;, width);
+    ProWstringToString(s1, ws1);
+    ProTKPrintf(format, s1);
+<a name="anchor-52"></a>
+    return (0);
+}
+/*=====================================================================*\
+Function:     ProUtilWstrLen()
+<a name="anchor-53"></a>Purpose:      Get the length of a wide string
+\*=====================================================================*/
+int ProUtilWstrLen(
+    wchar_t *wstr)
+{
+<a name="anchor-54"></a>    int n;
+    ProWstringLengthGet (wstr, &amp;n);
+
+    return(n);
+}
+<a name="anchor-55"></a>
+/*=====================================================================*\
+Function:     ProUtilWstrcat()
+Purpose:      Concatenates two wide strings
+\*=====================================================================*/
+<a name="anchor-56"></a>wchar_t *ProUtilWstrcat(
+        wchar_t *ws1,
+        wchar_t *ws2)
+{
+  ProWstringConcatenate (ws2, ws1, PRO_VALUE_UNUSED);
+<a name="anchor-57"></a>
+  return (ws1);
+}
+ 
+/*=====================================================================*\
+<a name="anchor-58"></a>Function:     ProUtilWstrStrcatToWstr()
+Purpose:      Concatenates a wstring and a string and returns a wstring
+\*=====================================================================*/
+wchar_t *ProUtilWstrStrcatToWstr(
+                wchar_t *ws1,
+<a name="anchor-59"></a>                char *s2)
+{
+    wchar_t* ws2;
+    int len = strlen (s2);
+
+<a name="anchor-60"></a>    ws2 = (wchar_t*) calloc (len + 1, sizeof (wchar_t));
+    ProStringToWstring (ws2, s2);
+
+    ProWstringConcatenate (ws2, ws1, PRO_VALUE_UNUSED);
+ 
+<a name="anchor-61"></a>    free (ws2);
+    
+    return(ws1);
+}
+ 
+<a name="anchor-62"></a>/*=====================================================================*\
+Function:     ProUtilStrWstrcatToStr
+Purpose:      Concatenates a string and a wstring and returns a string
+\*=====================================================================*/
+char *ProUtilStrWstrcatToStr(char *s1, wchar_t *ws2)
+<a name="anchor-63"></a>{
+   char s2[PRO_PATH_SIZE];
+   ProError status;
+
+    ProWstringToString(s2,ws2);
+<a name="anchor-64"></a>    status = ProUtilstrcat(s1, s2);
+
+    return(s1);
+}
+ 
+<a name="anchor-65"></a>/*=====================================================================*\
+Function:     ProUtilWstringArrayToFile
+Purpose:      prints an array of Wstrings into a file
+\*=====================================================================*/
+ProError ProUtilWstringArrayToFile (ProWstring* str_xar, ProPath wpath)
+<a name="anchor-66"></a>{
+  ProError      status;
+  int           str_num, str_count;
+  ProCharLine   path;
+  FILE *        fp;
+<a name="anchor-67"></a>  ProCharLine   a_string;
+ 
+  ProWstringToString (path, wpath);
+  fp = PTApplsUnicodeFopen(path, &quot;w&quot;);
+ 
+<a name="anchor-68"></a>  status = ProArraySizeGet(str_xar, &amp;str_num);
+  TEST_CALL_REPORT(&quot;ProArraySizeGet&quot;, &quot;ProUtilWstringArrayToFile&quot;,
+                        status, (status != PRO_TK_NO_ERROR));
+  if (status != PRO_TK_NO_ERROR) return (status);
+ 
+<a name="anchor-69"></a>  for (str_count = 0 ; str_count &lt; str_num; str_count++)
+  {
+    ProWstringToString(a_string, (str_xar)[str_count]);
+    ProTKFprintf(fp, &quot;%s\n&quot;,a_string);
+  }
+<a name="anchor-70"></a>  fclose(fp);
+  return(PRO_TK_NO_ERROR);
+}
+ 
+/*=====================================================================*\
+<a name="anchor-71"></a>Function:     ProUtilFileToWstringArray
+Purpose:      parses the lines of a file into a wide string array
+\*=====================================================================*/
+ProError ProUtilFileToWstringArray (ProPath wpath, ProWstring** str_xar)
+{
+<a name="anchor-72"></a>  ProError      status;
+  FILE *        fp;
+  ProCharLine   a_line;
+  ProLine       a_wline;
+  ProWstring    a_wstring;
+<a name="anchor-73"></a>  ProCharLine   path;
+
+  /*------------------------------------------------------------------*\
+    Get the file pointer
+  \*------------------------------------------------------------------*/
+<a name="anchor-74"></a>  ProWstringToString (path, wpath);
+  fp = PTApplsUnicodeFopen(path, &quot;r&quot;);
+ 
+  /*------------------------------------------------------------------*\
+    Add each line of the file into a location of the array
+<a name="anchor-75"></a>  \*------------------------------------------------------------------*/
+  while(!feof(fp))
+  {
+    if (fgets (a_line, PRO_LINE_SIZE, fp) == NULL)
+  	return (PRO_TK_NO_ERROR);
+<a name="anchor-76"></a>    
+    ProStringToWstring(a_wline, a_line);
+    a_wstring = a_wline;
+ 
+    status = ProWstringArrayObjectAdd(str_xar, PRO_VALUE_UNUSED, 1, &amp;a_wstring);
+<a name="anchor-77"></a>    TEST_CALL_REPORT(&quot;ProWstringArrayObjectAdd&quot;, &quot;ProUtilFileToWstringArray&quot;,
+                        status, (status != PRO_TK_NO_ERROR));
+    if (status != PRO_TK_NO_ERROR) return (status);
+  }
+ 
+<a name="anchor-78"></a>  fclose(fp);
+  return (PRO_TK_NO_ERROR);
+}
+
+/*=====================================================================*\
+<a name="anchor-79"></a>Function:     ProUtilstrcpy
+Purpose:      Copy source_string into dest_string
+\*=====================================================================*/
+ProError ProUtilstrcpy(
+        char *dest_string,
+<a name="anchor-80"></a>        const char *source_string )
+{
+    if (dest_string == NULL)
+      return PRO_TK_BAD_INPUTS;
+       
+<a name="anchor-81"></a>   while  ( (*dest_string++ = *source_string++) != '\0') ;
+ 
+   return PRO_TK_NO_ERROR;;
+}
+
+<a name="anchor-82"></a>/*=====================================================================*\
+Function:     ProUtilstrcat
+Purpose:      Concatnet source_string to dest_string
+\*=====================================================================*/
+ProError ProUtilstrcat(char * dest_string, const char * source_string)
+<a name="anchor-83"></a>{
+    char * cp = dest_string;
+    ProError status;
+
+    if (dest_string == NULL)
+<a name="anchor-84"></a>      return PRO_TK_BAD_INPUTS;
+       
+    while( *cp )
+      ++cp;
+ 
+<a name="anchor-85"></a>    status = ProUtilstrcpy(cp,source_string);
+
+    return PRO_TK_NO_ERROR;;
+
+}
+<a name="anchor-86"></a>
+/*=====================================================================*\
+Function:     ProUtilstrncpy
+Purpose:      Copies copy_length char's of source_string into dest_string
+\*=====================================================================*/
+<a name="anchor-87"></a>ProError ProUtilstrncpy (char  *dest_string, const char  *source_string,
+                        int copy_length )   
+{
+   int  i;
+   
+<a name="anchor-88"></a>   if (dest_string == NULL || source_string == NULL)
+      return PRO_TK_BAD_INPUTS;
+
+   if (copy_length &lt; 0)
+      return PRO_TK_BAD_INPUTS;
+<a name="anchor-89"></a>       
+   if (copy_length == 0)
+     return PRO_TK_BAD_INPUTS;
+
+   for (i = 1 ; 
+<a name="anchor-90"></a>     ((*dest_string++ = *source_string++) != '\0') &amp;&amp; (i &lt; copy_length)  ;  i++ );
+    
+   for ( ; i &lt; copy_length; i++ )
+     *dest_string++ = '\0';
+
+<a name="anchor-91"></a>   return PRO_TK_NO_ERROR;
+}
+
+</pre>
+</body>
+</html>

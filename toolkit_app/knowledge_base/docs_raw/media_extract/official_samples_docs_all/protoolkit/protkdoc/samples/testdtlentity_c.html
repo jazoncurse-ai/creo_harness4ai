@@ -1,0 +1,780 @@
+<html>
+<head>
+<title>TestDtlentity.c</title>
+</head>
+<body bgcolor="#ffffff">
+<pre><a name="anchor-0"></a>
+/*
+	Copyright (c) 2023 PTC Inc. and/or Its Subsidiary Companies. All Rights Reserved.
+*/
+
+<a name="anchor-1"></a>/*---------------------------------------------------------------------------*\
+    Pro/TOOLKIT includes
+\*---------------------------------------------------------------------------*/
+#include &lt;ProSelection.h>
+#include &lt;ProModelitem.h>
+<a name="anchor-2"></a>#include &lt;ProColor.h>
+#include &lt;ProMessage.h>
+#include &lt;ProMenu.h>
+#include &lt;ProMdl.h>
+#include &lt;ProDrawing.h>
+<a name="anchor-3"></a>#include &lt;ProUtil.h>
+#include &lt;ProCurvedata.h>
+#include &lt;ProDtlentity.h>
+#include &lt;ProDtlsymdef.h>
+#include &lt;ProGraphic.h>
+<a name="anchor-4"></a>#include &lt;ProObjects.h>
+
+/*---------------------------------------------------------------------------*\
+    Application includes
+\*---------------------------------------------------------------------------*/
+<a name="anchor-5"></a>#include &quot;UtilMessage.h&quot;
+#include &quot;UtilMenu.h&quot;
+#include &quot;UtilFiles.h&quot;
+#include &quot;UtilMath.h&quot;
+#include &lt;ProTKRunTime.h>
+<a name="anchor-6"></a>/*---------------------------------------------------------------------------*\
+    Application macros
+\*---------------------------------------------------------------------------*/
+#define ENT_COLOR     0
+#define ENT_FONT      1
+<a name="anchor-7"></a>#define ENT_THICKNESS 2
+
+#define SOLID_FONT    0
+#define CTRL_FONT     1
+#define DASH_FONT     2
+<a name="anchor-8"></a>#define DOT_FONT      3
+#define PHANTOM_FONT  4
+
+#define DTL_DRAW      0
+#define DTL_ERASE     1
+<a name="anchor-9"></a>#define DTL_DELETE    2
+
+#define DTL_ENTITY_FILE  &quot;.ent&quot;
+
+int ProTestColorGet (ProColor *);
+<a name="anchor-10"></a>
+void ProTestColorPrint (FILE *, ProColor);
+ProError ProTestEntGet (ProDrawing, ProDtlentity*, ProPoint3d);
+ProError ProTestEntCreate (ProDrawing, ProDtlentitydata, ProCurvedata,
+    ProDtlentity*);
+<a name="anchor-11"></a>
+/*===========================================================================*\
+  Function : ProTestEntity
+  Purpose  : 
+\*===========================================================================*/
+<a name="anchor-12"></a>int ProTestEntity(ProDrawing* drawing)
+{
+    ProError err;
+    int menu_id;
+    ProDrawing draw = *drawing;
+<a name="anchor-13"></a>    int ProTestEntAdd(ProDrawing drw);
+    int ProTestEntCopy(ProDrawing drw);
+    int ProTestEntEdit(ProDrawing drw);
+    int ProTestEntInfo(ProDrawing drw);
+    int ProTestEntDisplay(ProDrawing drw);
+<a name="anchor-14"></a>        
+    err = ProMenuFileRegister((char*)&quot;Entity&quot;,(char*)&quot;tkentity.mnu&quot;, &amp;menu_id);
+    err = ProMenubuttonActionSet((char*)&quot;Entity&quot;,(char*)&quot;Entity&quot;, 
+		(ProMenubuttonAction)ProMenuDelete, NULL, 0);
+    err = ProMenubuttonActionSet((char*)&quot;Entity&quot;,(char*)&quot;Create&quot;, 
+<a name="anchor-15"></a>		(ProMenubuttonAction)ProTestEntAdd, draw, 0);
+    err = ProMenubuttonActionSet((char*)&quot;Entity&quot;,(char*)&quot;Copy&quot;, 
+		(ProMenubuttonAction)ProTestEntCopy, draw, 0);
+    err = ProMenubuttonActionSet((char*)&quot;Entity&quot;,(char*)&quot;Edit&quot;, 
+		(ProMenubuttonAction)ProTestEntEdit, draw, 0);
+<a name="anchor-16"></a>#if 0                
+    err = ProMenubuttonActionSet((char*)&quot;Entity&quot;,(char*)&quot;Info&quot;,  
+                (ProMenubuttonAction)ProTestEntInfo, draw, 0);
+#else
+    err = ProMenubuttonActionSet((char*)&quot;Entity&quot;,(char*)&quot;Info&quot;,  
+<a name="anchor-17"></a>                (ProMenubuttonAction)ProMenuDelete, draw, 0);
+#endif                
+    err = ProMenubuttonActionSet((char*)&quot;Entity&quot;,(char*)&quot;Display&quot;,  
+                (ProMenubuttonAction)ProTestEntDisplay, draw, 0);
+    err = ProMenuCreate(PROMENUTYPE_MAIN, (char*)&quot;Entity&quot;,&amp;menu_id);
+<a name="anchor-18"></a>    err = ProMenuProcess((char*)&quot;&quot;, &amp;menu_id);
+    
+    return (0);
+}
+
+<a name="anchor-19"></a>/*===========================================================================*\
+  Function : ProTestEntAdd
+  Purpose  : 
+\*===========================================================================*/
+int ProTestEntAdd(ProDrawing drw)
+<a name="anchor-20"></a>{
+    ProError err;
+    int opt, np, n;
+    ProDtlentitydata ent_data;
+    ProDtlentity entity;
+<a name="anchor-21"></a>    ProMouseButton btn;
+    Pro3dPnt sel_pnt, end_pnt, start_pnt, *pnt_arr, chord, *p_tan, *tan_arr;
+    ProVector vector1, vector2;
+    ProCurvedata crv_data;
+    double start_angle = 0.0, end_angle = 0.0, radius = 0.0;
+<a name="anchor-22"></a>    double angle = 0.0, maj_lenth = 0.0, min_lenth = 0.0, len = 0.0;
+    double range[2] = {0.0, 90.0}, *par_arr;
+    static ProUtilMenuButtons ent_opt[] = { 
+        {&quot;Create&quot;, 0, TEST_CALL_PRO_MENU_DELETE},
+        {&quot;Point&quot;,   PRO_ENT_POINT, 0},
+<a name="anchor-23"></a>        {&quot;Line&quot;,    PRO_ENT_LINE, 0},
+        {&quot;Arc&quot;,     PRO_ENT_ARC, 0},
+        {&quot;Circle&quot;,  PRO_ENT_CIRCLE, 0},
+        {&quot;Spline&quot;,  PRO_ENT_SPLINE, 0},
+        {&quot;Ellipse&quot;, PRO_ENT_ELLIPSE, 0},
+<a name="anchor-24"></a>        {&quot;&quot;,0,0}
+    };
+    err = ProUtilMenuIntValueSelect(ent_opt, &amp;opt);
+    err = ProDtlentitydataAlloc (drw, &amp;ent_data);
+    TEST_CALL_REPORT(&quot;ProDtlentitydataAlloc()&quot;,
+<a name="anchor-25"></a>        &quot;ProTestEntAdd()&quot;, err, err != PRO_TK_NO_ERROR);  
+    switch (opt)
+    {
+    case PRO_ENT_POINT :
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select position:&quot;);
+<a name="anchor-26"></a>        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, sel_pnt);
+        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+            return(0);
+        err = ProPointdataInit (sel_pnt, &amp;crv_data);
+        TEST_CALL_REPORT(&quot;ProPointdataInit()&quot;,
+<a name="anchor-27"></a>            &quot;ProTestEntAdd()&quot;, err, err != PRO_TK_NO_ERROR);   
+        
+        break;
+    case PRO_ENT_LINE :
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;End points&quot;);
+<a name="anchor-28"></a>        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, sel_pnt);
+        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+            return(0);
+        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, end_pnt);
+        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+<a name="anchor-29"></a>            return(0);
+        err = ProLinedataInit (sel_pnt, end_pnt, &amp;crv_data); 
+        TEST_CALL_REPORT(&quot;ProLinedataInit()&quot;,
+            &quot;ProTestEntAdd()&quot;, err, err != PRO_TK_NO_ERROR);   
+        
+<a name="anchor-30"></a>        break;
+    case PRO_ENT_ARC :
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select center&quot;);
+        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, sel_pnt);
+        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+<a name="anchor-31"></a>            return(0);
+        ProGraphicsCircleDraw( sel_pnt, 0.5);
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select start point&quot;);
+        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, start_pnt);
+        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+<a name="anchor-32"></a>            return(0);
+        ProGraphicsCircleDraw( start_pnt, 0.5);
+        ProUtilVectorDiff (sel_pnt, start_pnt, end_pnt);
+        radius = ProUtilVectorLength (end_pnt);
+        
+<a name="anchor-33"></a>        ProUtilVectorDiff (start_pnt, sel_pnt, vector1);
+        ProUtilVectorNormalize (vector1, vector1);
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select end point&quot;);
+        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, end_pnt);
+        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+<a name="anchor-34"></a>            return(0);
+        ProGraphicsCircleDraw(end_pnt, 0.5);
+        vector2[0] =- vector1[1];
+        vector2[1] = vector1[0];
+        vector2[2] = 0;
+<a name="anchor-35"></a>        start_angle = atan2(start_pnt[1] - sel_pnt[1],
+            start_pnt[0] - sel_pnt[0]);
+        end_angle = atan2(end_pnt[1] - sel_pnt[1], end_pnt[0] - sel_pnt[0]);
+        if(end_angle &lt; 0.0)
+            end_angle += TWOPI;
+<a name="anchor-36"></a>        
+        err = ProArcdataInit (vector1, vector2, sel_pnt, start_angle,
+            end_angle, radius, &amp;crv_data);
+        TEST_CALL_REPORT(&quot;ProArcdataInit()&quot;,
+            &quot;ProTestEntAdd()&quot;, err, err != PRO_TK_NO_ERROR);   
+<a name="anchor-37"></a>        
+        break;
+    case PRO_ENT_CIRCLE :
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select center&quot;);
+        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, sel_pnt);
+<a name="anchor-38"></a>        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+            return(0);
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select perimeter point&quot;);
+        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, start_pnt);
+        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+<a name="anchor-39"></a>            return(0);
+        ProUtilVectorDiff (sel_pnt, start_pnt, end_pnt);
+        radius = ProUtilVectorLength (end_pnt);
+        vector1[0] = 1.0;
+        vector1[1] = 0.0;
+<a name="anchor-40"></a>        vector1[2] = 0.0;
+        vector2[0] = 0.0;
+        vector2[1] = 1.0;
+        vector2[2] = 0.0;
+        start_angle = 0.0;
+<a name="anchor-41"></a>        end_angle = TWOPI;
+        err = ProArcdataInit (vector1, vector2, sel_pnt, start_angle,
+            end_angle, radius, &amp;crv_data);
+        TEST_CALL_REPORT(&quot;ProArcdataInit()&quot;,
+            &quot;ProTestEntAdd()&quot;, err, err != PRO_TK_NO_ERROR);   
+<a name="anchor-42"></a>            
+        break;
+    case PRO_ENT_SPLINE :
+        err = ProArrayAlloc (0, sizeof(ProPoint3d), 1, (ProArray*)&amp;pnt_arr);
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select points&quot;);
+<a name="anchor-43"></a>        while (1)
+        {
+            err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, sel_pnt);
+            if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+                break;
+<a name="anchor-44"></a>            ProGraphicsCircleDraw( sel_pnt, 0.5);
+            err = ProArrayObjectAdd( (ProArray*)&amp;pnt_arr, PRO_VALUE_UNUSED, 
+                1, sel_pnt);
+        }
+        err = ProArraySizeGet ((ProArray)pnt_arr, &amp;np);
+<a name="anchor-45"></a>        if (err != PRO_TK_NO_ERROR || np == 0)
+            return (0);
+        err = ProArrayAlloc (0, sizeof(ProPoint3d), 1, (ProArray*)&amp;p_tan);
+        err = ProArrayAlloc (0, sizeof(double), 1, (ProArray*)&amp;par_arr);
+        tan_arr = (ProPoint3d*)calloc(np, sizeof(ProPoint3d));
+<a name="anchor-46"></a>        tan_arr[0][0] = pnt_arr[1][0] - pnt_arr[0][0];
+        tan_arr[0][1] = 2 * pnt_arr[1][1] - pnt_arr[2][1] - pnt_arr[0][1];
+        tan_arr[np-1][0] = -(pnt_arr[np-2][0] - pnt_arr[np-1][0]);
+        tan_arr[np-1][1] = -(2 * pnt_arr[np-2][1] - pnt_arr[np-3][1] - 
+            pnt_arr[np-1][1]);
+<a name="anchor-47"></a>            
+        for(n = 1; n &lt; np-1; n++)
+        {
+            tan_arr[n][0] = pnt_arr[n+1][0] - pnt_arr[n-1][0];
+            tan_arr[n][1] = pnt_arr[n+1][1] - pnt_arr[n-1][1]; 
+<a name="anchor-48"></a>        }
+        for (n = 0; n &lt; np; n++)
+        {
+            len = (tan_arr[n][0]*tan_arr[n][0])+(tan_arr[n][1]*tan_arr[n][1]);
+            len = sqrt(len);
+<a name="anchor-49"></a>            tan_arr[n][0] /= len;
+            tan_arr[n][1] /= len;
+            err = ProArrayObjectAdd ((ProArray*)&amp;p_tan, PRO_VALUE_UNUSED,
+                1, tan_arr[n]);
+        }
+<a name="anchor-50"></a>        angle = 0.0;
+        err = ProArrayObjectAdd ((ProArray*)&amp;par_arr, PRO_VALUE_UNUSED,
+            1, &amp;angle);
+        for (n = 1; n &lt; np; n++)
+        {
+<a name="anchor-51"></a>            ProUtilVectorDiff (pnt_arr[n], pnt_arr[n-1], chord);
+            angle = ProUtilVectorLength(chord) + par_arr[n-1];
+            err = ProArrayObjectAdd ((ProArray*)&amp;par_arr, PRO_VALUE_UNUSED,
+                1, &amp;angle);
+        }
+<a name="anchor-52"></a>        err = ProSplinedataInit (par_arr, pnt_arr, p_tan, np, &amp;crv_data);
+         TEST_CALL_REPORT(&quot;ProSplinedataInit()&quot;,
+            &quot;ProTestEntAdd()&quot;, err, err != PRO_TK_NO_ERROR);
+        err = ProArrayFree ((ProArray*)&amp;p_tan);
+        err = ProArrayFree ((ProArray*)&amp;par_arr);
+<a name="anchor-53"></a>        err = ProArrayFree ((ProArray*)&amp;pnt_arr);
+       
+        break;
+    case PRO_ENT_ELLIPSE :
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Enter ends of major axis&quot;);
+<a name="anchor-54"></a>        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, start_pnt);
+        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+            return(0);
+        ProGraphicsCircleDraw( start_pnt, 0.5);
+        err = ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, end_pnt);
+<a name="anchor-55"></a>        if (btn != PRO_LEFT_BUTTON || err != PRO_TK_NO_ERROR)
+            return(0);
+        ProGraphicsCircleDraw( end_pnt, 0.5);
+        sel_pnt[0] = (start_pnt[0] + end_pnt[0]) / 2.0;
+        sel_pnt[1] = (start_pnt[1] + end_pnt[1]) / 2.0;
+<a name="anchor-56"></a>        sel_pnt[2] = 0.0;
+        
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Enter the rotation angle&quot;);
+        if (ProMessageDoubleRead (range, &amp;angle) != PRO_TK_NO_ERROR)
+            return(0);
+<a name="anchor-57"></a>        ProUtilVectorDiff (end_pnt, sel_pnt, vector1);
+        maj_lenth = ProUtilVectorLength (vector1);
+        ProUtilVectorNormalize(vector1, vector1);
+        vector2[0] = 0.0;
+        vector2[1] = 0.0;
+<a name="anchor-58"></a>        vector2[2] = 1.0;
+        min_lenth = maj_lenth * cos(angle * TWOPI /360);
+        start_angle = 0.0;
+        end_angle = TWOPI;
+        err = ProEllipsedataInit (sel_pnt, vector1, vector2, min_lenth, 
+<a name="anchor-59"></a>            maj_lenth, start_angle, end_angle, &amp;crv_data);
+        TEST_CALL_REPORT(&quot;ProEllipsedataInit()&quot;,
+            &quot;ProTestEntAdd()&quot;, err, err != PRO_TK_NO_ERROR);
+               
+        break;
+<a name="anchor-60"></a>    }
+    err = ProTestEntCreate (drw, ent_data, crv_data, &amp;entity);
+    err = ProDtlentitydataFree(ent_data);
+    TEST_CALL_REPORT(&quot;ProDtlentitydataFree()&quot;,
+        &quot;ProTestEntAdd()&quot;, err, err != PRO_TK_NO_ERROR); 
+<a name="anchor-61"></a>    return (0);
+}
+
+/*===========================================================================*\
+  Function : ProTestEntCreate
+<a name="anchor-62"></a>  Purpose  : 
+\*===========================================================================*/
+ProError ProTestEntCreate (ProDrawing drw,
+                           ProDtlentitydata ent_data,
+                           ProCurvedata crv_data, 
+<a name="anchor-63"></a>                           ProDtlentity *entity)
+{
+    ProError err;
+    int sheet = 0;
+    ProView over_view;
+<a name="anchor-64"></a>     
+    err = ProDtlentitydataCurveSet (ent_data, &amp;crv_data);
+    TEST_CALL_REPORT(&quot;ProDtlentitydataCurveSet()&quot;,
+        &quot;ProTestEntCreate()&quot;, err, err != PRO_TK_NO_ERROR);
+    err = ProDrawingCurrentSheetGet (drw, &amp;sheet);
+<a name="anchor-65"></a>    TEST_CALL_REPORT(&quot;ProDrawingCurrentSheetGet()&quot;,
+        &quot;ProTestEntCreate()&quot;, err, err != PRO_TK_NO_ERROR);
+    err = ProDrawingBackgroundViewGet (drw, sheet, &amp;over_view);
+    TEST_CALL_REPORT(&quot;ProDrawingBackgroundViewGet()&quot;,
+        &quot;ProTestEntCreate()&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-66"></a>    err = ProDtlentitydataViewSet (ent_data, over_view);
+    TEST_CALL_REPORT(&quot;ProDtlentitydataViewSet()&quot;,
+        &quot;ProTestEntCreate()&quot;, err, err != PRO_TK_NO_ERROR);
+    err = ProDtlentityCreate (drw, NULL, ent_data, entity);
+    TEST_CALL_REPORT(&quot;ProDtlentityCreate()&quot;,
+<a name="anchor-67"></a>        &quot;ProTestEntCreate()&quot;, err, err != PRO_TK_NO_ERROR);
+    if (err != PRO_TK_NO_ERROR)
+        return (err);
+    err = ProDtlentityDraw(entity);
+    TEST_CALL_REPORT(&quot;ProDtlentityDraw()&quot;,
+<a name="anchor-68"></a>        &quot;ProTestEntCreate()&quot;, err, err != PRO_TK_NO_ERROR);
+   
+    return (err);
+}
+
+<a name="anchor-69"></a>/*===========================================================================*\
+  Function : ProTestEntCopy
+  Purpose  : 
+\*===========================================================================*/
+int ProTestEntCopy (ProDrawing drw)
+<a name="anchor-70"></a>{
+    ProError err;
+    ProDtlentity entity;
+    int  i;
+    ProDtlentitydata entdata;
+<a name="anchor-71"></a>    ProCurvedata crv_data;
+    ProEnttype crv_type;
+    ProMouseButton btn;
+    Pro3dPnt move, sel_pnt, pos;
+    
+<a name="anchor-72"></a>    err = ProTestEntGet (drw, &amp;entity, pos);
+    if (err != PRO_TK_NO_ERROR)
+        return (0);
+    err = ProDtlentityDataGet (&amp;entity, NULL, &amp;entdata);
+    TEST_CALL_REPORT(&quot;ProDtlentityDataGet()&quot;,
+<a name="anchor-73"></a>        &quot;ProTestEntCopy()&quot;, err, err != PRO_TK_NO_ERROR);   
+    ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select new position&quot;);
+    if(ProMousePickGet(PRO_ANY_BUTTON, &amp;btn, sel_pnt) != PRO_TK_NO_ERROR)
+        return (0);
+    err = ProDtlentitydataCurveGet (entdata, &amp;crv_data);
+<a name="anchor-74"></a>    TEST_CALL_REPORT(&quot;ProDtlentitydataCurveGet()&quot;,
+        &quot;ProTestEntCopy()&quot;, err, err != PRO_TK_NO_ERROR);   
+    err = ProCurvedataTypeGet(&amp;crv_data, &amp;crv_type);
+    TEST_CALL_REPORT(&quot;ProCurvedataTypeGet()&quot;,
+        &quot;ProTestEntCopy()&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-75"></a>    ProUtilVectorDiff (sel_pnt, pos, move); 
+    switch (crv_type)
+    {
+    case PRO_ENT_POINT :
+        ProUtilVectorSum (crv_data.point.position, move, 
+<a name="anchor-76"></a>            crv_data.point.position);
+        break;
+    case PRO_ENT_LINE :
+        ProUtilVectorSum (crv_data.line.end1, move, crv_data.line.end1);
+        ProUtilVectorSum (crv_data.line.end2, move, crv_data.line.end2);
+<a name="anchor-77"></a>        break;
+    case PRO_ENT_ARC :
+        ProUtilVectorSum(crv_data.arc.origin, move, crv_data.arc.origin);
+        break;
+    case PRO_ENT_SPLINE :
+<a name="anchor-78"></a>        for(i = 0; i &lt; crv_data.spline.num_points; i++)
+            ProUtilVectorSum(crv_data.spline.pnt_arr[i], move,
+                crv_data.spline.pnt_arr[i]);
+        break;
+    case PRO_ENT_ELLIPSE :
+<a name="anchor-79"></a>        ProUtilVectorSum(crv_data.ellipse.center, move,
+            crv_data.ellipse.center);
+        break;
+    default :
+        return (0);
+<a name="anchor-80"></a>    }
+    err = ProTestEntCreate (drw, entdata, crv_data, &amp;entity);
+    err = ProDtlentitydataFree( entdata );
+    TEST_CALL_REPORT(&quot;ProDtlentitydataFree()&quot;,
+        &quot;ProTestEntCopy()&quot;, err, err != PRO_TK_NO_ERROR);   
+<a name="anchor-81"></a>    return (0);
+}
+
+/*===========================================================================*\
+  Function : ProTestNewEntCreate
+<a name="anchor-82"></a>  Purpose  : 
+\*===========================================================================*/
+ ProError ProTestEntGet (ProDrawing drw, 
+                         ProDtlentity *entity,
+                         ProPoint3d  pos)
+<a name="anchor-83"></a>{
+    ProError err = PRO_TK_NO_ERROR;    
+    ProSelection *sel;
+    int n_sel;
+        
+<a name="anchor-84"></a>    ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Select an entity&quot;);
+    
+    if (ProSelect((char*)&quot;draft_ent&quot;, 1, NULL, NULL, NULL, NULL, &amp;sel, &amp;n_sel)!= PRO_TK_NO_ERROR)
+        return PRO_TK_GENERAL_ERROR;
+        
+<a name="anchor-85"></a>    err = ProSelectionModelitemGet (sel[0], entity);
+    if (err != PRO_TK_NO_ERROR)
+    	return err;
+    
+    if (pos != NULL)
+<a name="anchor-86"></a>    {
+       err = ProSelectionPoint3dGet(sel[0], pos);
+       if (err != PRO_TK_NO_ERROR)
+    	   return err;
+    }           
+<a name="anchor-87"></a>    
+    return (err);
+}
+
+/*===========================================================================*\
+<a name="anchor-88"></a>  Function : ProTestFontGet
+  Purpose  : 
+\*===========================================================================*/
+int ProTestFontGet(ProName font)
+{
+<a name="anchor-89"></a>    ProError err;
+    int opt;
+    static ProUtilMenuButtons font_type[] = { 
+        {&quot;Font&quot;, 0, TEST_CALL_PRO_MENU_DELETE},
+        {&quot;Solid&quot;, SOLID_FONT, 0},
+<a name="anchor-90"></a>        {&quot;Ctrl&quot;, CTRL_FONT, 0},
+        {&quot;Dot&quot;, DOT_FONT, 0},
+        {&quot;Phantom&quot;, PHANTOM_FONT, 0},
+        {&quot;Dash&quot;, DASH_FONT, 0},
+        {&quot;&quot;,0,0}
+<a name="anchor-91"></a>    };
+    err = ProUtilMenuIntValueSelect(font_type, &amp;opt);
+    switch (opt)
+    {
+    case SOLID_FONT :
+<a name="anchor-92"></a>        ProStringToWstring(font, (char*)&quot;SOLIDFONT&quot;);
+        break;
+    case CTRL_FONT:
+        ProStringToWstring(font, (char*)&quot;CTRLFONT&quot;);
+        break;
+<a name="anchor-93"></a>    case PHANTOM_FONT:
+        ProStringToWstring(font, (char*)&quot;PHANTOMFONT&quot;);
+        break;
+    case DOT_FONT:
+        ProStringToWstring(font, (char*)&quot;DOTFONT&quot;);
+<a name="anchor-94"></a>        break;
+    case DASH_FONT:
+        ProStringToWstring(font, (char*)&quot;DASHFONT&quot;);
+        break;
+    }
+<a name="anchor-95"></a>    return (0);
+}
+
+/*===========================================================================*\
+  Function : ProTestEntEdit
+<a name="anchor-96"></a>  Purpose  : 
+\*===========================================================================*/
+int ProTestEntEdit(ProDrawing drw)
+{
+    ProError err;
+<a name="anchor-97"></a>    int opt;
+    ProColor color;
+    ProDtlentity entity;
+    ProDtlsymdef *symbol = NULL;
+    ProDtlentitydata ent_data;
+<a name="anchor-98"></a>    ProName font;
+    ProCharLine line;
+    double width = 0.0;
+    
+    static ProUtilMenuButtons edit_opt[] = { 
+<a name="anchor-99"></a>        {&quot;Edit&quot;, 0, TEST_CALL_PRO_MENU_DELETE},
+        {&quot;Color&quot;, ENT_COLOR, 0},
+        {&quot;Font&quot;, ENT_FONT, 0},
+        {&quot;Thickness&quot;, ENT_THICKNESS, 0},
+        {&quot;&quot;,0,0}
+<a name="anchor-100"></a>    };
+    err = ProTestEntGet (drw, &amp;entity, NULL);
+    if (err != PRO_TK_NO_ERROR)
+        return (err);
+    err = ProDtlentityDataGet (&amp;entity, symbol, &amp;ent_data);
+<a name="anchor-101"></a>    TEST_CALL_REPORT(&quot;ProDtlentityDataGet()&quot;,
+        &quot;ProTestEntEdit()&quot;, err, err != PRO_TK_NO_ERROR);
+    err = ProUtilMenuIntValueSelect(edit_opt, &amp;opt);
+    switch (opt)
+    {
+<a name="anchor-102"></a>    case ENT_COLOR :
+        ProTestColorGet (&amp;color);
+        err = ProDtlentitydataColorSet (ent_data, &amp;color);
+        TEST_CALL_REPORT(&quot;ProDtlentitydataColorSet()&quot;,
+            &quot;ProTestEntEdit()&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-103"></a>        break;
+    case ENT_FONT :
+        ProTestFontGet (font);
+        err = ProDtlentitydataFontSet (ent_data, font);
+        TEST_CALL_REPORT(&quot;ProDtlentitydataFontSet()&quot;,
+<a name="anchor-104"></a>            &quot;ProTestEntEdit()&quot;, err, err != PRO_TK_NO_ERROR);
+        break;
+    case ENT_THICKNESS :
+        err = ProDtlentitydataWidthGet (ent_data, &amp;width);
+        ProTKSprintf (line, &quot;Enter width [%6.2f]&quot;, width);
+<a name="anchor-105"></a>        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, line);
+        if (ProMessageDoubleRead (NULL, &amp;width) != PRO_TK_NO_ERROR)
+            return (0);
+        err = ProDtlentitydataWidthSet (ent_data, width);
+        TEST_CALL_REPORT(&quot;ProDtlentitydataWidthSet()&quot;,
+<a name="anchor-106"></a>            &quot;ProTestEntEdit()&quot;, err, err != PRO_TK_NO_ERROR);
+        break;
+    }
+    err = ProDtlentityErase (&amp;entity);
+    TEST_CALL_REPORT(&quot;ProDtlentityErase()&quot;,
+<a name="anchor-107"></a>        &quot;ProTestEntEdit()&quot;, err, err != PRO_TK_NO_ERROR);
+    err = ProDtlentityModify (&amp;entity, symbol, ent_data);
+    TEST_CALL_REPORT(&quot;ProDtlentityModify()&quot;,
+        &quot;ProTestEntEdit()&quot;, err, err != PRO_TK_NO_ERROR);
+    err = ProDtlentityDraw (&amp;entity);
+<a name="anchor-108"></a>    TEST_CALL_REPORT(&quot;ProDtlentityDraw()&quot;,
+        &quot;ProTestEntEdit()&quot;, err, err != PRO_TK_NO_ERROR);
+    err = ProDtlentitydataFree( ent_data );
+    TEST_CALL_REPORT(&quot;ProDtlentitydataFree()&quot;,
+        &quot;ProTestEntEdit()&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-109"></a>    return (0);
+}
+
+/*===========================================================================*\
+  Function : ProTestColorGet
+<a name="anchor-110"></a>  Purpose  : 
+\*===========================================================================*/
+int ProTestColorGet(ProColor *color)
+{
+    ProError err;
+<a name="anchor-111"></a>    int opt;
+    double range[2] = {0.0, 1.0};
+    static ProUtilMenuButtons method_type[] = { 
+        {&quot;Method&quot;, 0, TEST_CALL_PRO_MENU_DELETE},
+        {&quot;Default&quot;, PRO_COLOR_METHOD_DEFAULT, 0},
+<a name="anchor-112"></a>        {&quot;Type&quot;, PRO_COLOR_METHOD_TYPE, 0},
+        {&quot;RGB&quot;, PRO_COLOR_METHOD_RGB, 0},
+        {&quot;&quot;,0,0}
+    };
+    static ProUtilMenuButtons color_type[] = { 
+<a name="anchor-113"></a>        {&quot;-Color&quot;, 0, TEST_CALL_PRO_MENU_DELETE},
+        {&quot;Yellow&quot;, PRO_COLOR_LETTER, 0},
+        {&quot;Red&quot;,PRO_COLOR_HIGHLITE, 0},
+        {&quot;White&quot;, PRO_COLOR_DRAWING, 0},
+        {&quot;Background&quot;, PRO_COLOR_BACKGROUND, 0},
+<a name="anchor-114"></a>        {&quot;Grey&quot;, PRO_COLOR_HALF_TONE , 0},
+        {&quot;Blue&quot;, PRO_COLOR_EDGE_HIGHLIGHT,0},
+        {&quot;Grey&quot;, PRO_COLOR_DIMMED, 0},
+        {&quot;Magenta&quot;, PRO_COLOR_ERROR , 0},
+        {&quot;Cyan&quot;, PRO_COLOR_WARNING , 0},
+<a name="anchor-115"></a>        {&quot;Green&quot;, PRO_COLOR_SHEETMETAL, 0},
+        {&quot;Brown&quot;, PRO_COLOR_CURVE, 0},
+        {&quot;MAX&quot;, PRO_COLOR_MAX, 0},
+        {&quot;&quot;,0,0}
+    };
+<a name="anchor-116"></a>    err = ProUtilMenuIntValueSelect(method_type, &amp;opt);
+    switch (opt)
+    {
+    case PRO_COLOR_METHOD_DEFAULT :
+        color->method = PRO_COLOR_METHOD_DEFAULT;
+<a name="anchor-117"></a>        
+        break;
+    case PRO_COLOR_METHOD_TYPE :
+        color->method = PRO_COLOR_METHOD_TYPE;
+        ProUtilMenuIntValueSelect(color_type, (int*)&amp;(color->value.type));
+<a name="anchor-118"></a>        
+        break;
+    case PRO_COLOR_METHOD_RGB :
+        color->method = PRO_COLOR_METHOD_RGB;
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Enter red color factor:&quot;);
+<a name="anchor-119"></a>        if (ProMessageDoubleRead (range, &amp;(color->value.map.red)) != 
+            PRO_TK_NO_ERROR)
+                color->value.map.red = 0.9;
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Enter green color factor:&quot;);
+        if (ProMessageDoubleRead (range, &amp;(color->value.map.green)) != 
+<a name="anchor-120"></a>            PRO_TK_NO_ERROR)
+                color->value.map.green = 0.05;
+        ProUtilMsgPrint(&quot;gen&quot;, &quot;TEST %0s&quot;, &quot;Enter blue color factor:&quot;);
+        if (ProMessageDoubleRead (range, &amp;(color->value.map.blue)) != 
+            PRO_TK_NO_ERROR)
+<a name="anchor-121"></a>                color->value.map.blue = 0.05;
+                
+        break;
+    }
+    return (0);
+<a name="anchor-122"></a>}
+/*===========================================================================*\
+  Function : ProTestEntDisplay
+  Purpose  : 
+\*===========================================================================*/
+<a name="anchor-123"></a>int ProTestEntDisplay(ProDrawing draw)
+{
+    ProError err;
+    int opt, size = 0, i;
+    ProDtlsymdef *symbol = NULL;
+<a name="anchor-124"></a>    ProDtlentity entity, *ent_arr = NULL;
+    static ProUtilMenuButtons disp_type[] = { 
+        {&quot;Display&quot;, 0,          TEST_CALL_PRO_MENU_DELETE},
+        {&quot;Draw&quot;,    DTL_DRAW,   0},
+        {&quot;Erase&quot;,   DTL_ERASE,  0},
+<a name="anchor-125"></a>        {&quot;Delete&quot;,  DTL_DELETE, 0},
+        {&quot;&quot;,        0,          0}
+    };
+    
+    err = ProUtilMenuIntValueSelect(disp_type, &amp;opt);
+<a name="anchor-126"></a>    
+    switch (opt)
+    {
+#if 0    
+    case DTL_DRAW :
+<a name="anchor-127"></a>        err = ProDrawingDtlentitiesCollect (draw, symbol, 1, &amp;ent_arr);
+        TEST_CALL_REPORT(&quot;ProDrawingDtlentitiesCollect()&quot;,&quot;ProTestEntDisplay()&quot;,
+            err, err != PRO_TK_NO_ERROR &amp;&amp; err != PRO_TK_E_NOT_FOUND);
+        if (err != PRO_TK_NO_ERROR)
+            break;
+<a name="anchor-128"></a>        err = ProArraySizeGet((ProArray)ent_arr, &amp;size);
+        for (i = 0; i &lt; size; i++)
+        {
+            err = ProDtlentityDraw (&amp;ent_arr[i]);
+            TEST_CALL_REPORT(&quot;ProDtlentityDraw()&quot;,
+<a name="anchor-129"></a>                &quot;ProTestEntDisplay()&quot;, err, err != PRO_TK_NO_ERROR);   
+        }
+        err = ProArrayFree ((ProArray*)&amp;ent_arr);
+        break;
+#endif        
+<a name="anchor-130"></a>    case DTL_ERASE :
+        err = ProTestEntGet (draw, &amp;entity, NULL);
+        if(err != PRO_TK_NO_ERROR)
+            return err;
+        err = ProDtlentityErase(&amp;entity);
+<a name="anchor-131"></a>        TEST_CALL_REPORT(&quot;ProDtlentityErase()&quot;,
+            &quot;ProTestEntDisplay()&quot;, err, err != PRO_TK_NO_ERROR);
+        
+        break;
+    case DTL_DELETE :
+<a name="anchor-132"></a>        err = ProTestEntGet (draw, &amp;entity, NULL);
+        if(err != PRO_TK_NO_ERROR)
+            return err;
+        err = ProDtlentityDelete (&amp;entity, symbol);
+        TEST_CALL_REPORT(&quot;ProDtlentityDelete()&quot;,
+<a name="anchor-133"></a>            &quot;ProTestEntDisplay()&quot;, err, err != PRO_TK_NO_ERROR);
+        
+        break;
+    }
+    return (0);
+<a name="anchor-134"></a>}
+
+/*===========================================================================*\
+  Function : ProTestEntInfo
+  Purpose  : 
+<a name="anchor-135"></a>\*===========================================================================*/
+int ProTestEntInfo(ProDrawing drw)
+{
+    ProError err;
+    ProDtlsymdef *symbol = NULL;
+<a name="anchor-136"></a>    ProDtlentity *dtl_ent_arr;
+    int i, size = 0, ent_id = -1;
+    ProDtlentitydata ent_data;
+    ProCurvedata crv_data;
+    ProColor color;
+<a name="anchor-137"></a>    ProName font;
+    double width = 0.0;
+    FILE  *fp;
+    ProCharLine fname, string;
+    ProEnttype crv_type = (ProEnttype)0;
+<a name="anchor-138"></a>    
+    fp = ProUtilGenFilePtr((ProMdl)drw, (char*)DTL_ENTITY_FILE, fname, (char*)&quot;w&quot;);
+    
+    err = ProDrawingDtlentitiesCollect (drw, symbol, PRO_VALUE_UNUSED,
+        &amp;dtl_ent_arr);
+<a name="anchor-139"></a>    TEST_CALL_REPORT(&quot;ProDrawingDtlentitiesCollect()&quot;,&quot;ProTestEntInfo()&quot;, 
+        err, err != PRO_TK_NO_ERROR &amp;&amp; err != PRO_TK_E_NOT_FOUND);    
+    if (err != PRO_TK_NO_ERROR)
+        return (0);        
+    err = ProArraySizeGet ((ProArray)dtl_ent_arr, &amp;size);
+<a name="anchor-140"></a>    ProTKPrintf (&quot;\n\t size = %d&quot;, size);
+    ProTKFprintf(fp, &quot;File name : %s\n&quot;, fname);
+    ProTKFprintf(fp, &quot;Id\tType\tFont\t\tWidth\tColor\n&quot;);
+    for (i = 0; i &lt; size; i++)
+    {
+<a name="anchor-141"></a>        err = ProDtlentityDataGet(&amp;dtl_ent_arr[i], NULL, &amp;ent_data);
+        TEST_CALL_REPORT(&quot;ProDtlentityDataGet()&quot;,
+            &quot;ProTestEntInfo()&quot;, err, err != PRO_TK_NO_ERROR);
+
+        err = ProDtlentitydataIdGet (ent_data, &amp;ent_id);
+<a name="anchor-142"></a>        TEST_CALL_REPORT(&quot;ProDtlentitydataIdGet()&quot;,
+            &quot;ProTestEntInfo()&quot;, err, err != PRO_TK_NO_ERROR);
+        
+        err = ProDtlentitydataCurveGet (ent_data, &amp;crv_data);
+        TEST_CALL_REPORT(&quot;ProDtlentitydataCurveGet()&quot;,
+<a name="anchor-143"></a>            &quot;ProTestEntInfo()&quot;, err, err != PRO_TK_NO_ERROR);
+        
+        err = ProCurvedataTypeGet (&amp;crv_data, &amp;crv_type);
+        TEST_CALL_REPORT(&quot;ProCurvedataTypeGet()&quot;,
+            &quot;ProTestEntInfo()&quot;, err, err != PRO_TK_NO_ERROR);
+<a name="anchor-144"></a>        
+        err = ProDtlentitydataColorGet (ent_data, &amp;color);
+        TEST_CALL_REPORT(&quot;ProDtlentitydataColorGet()&quot;,
+            &quot;ProTestEntInfo()&quot;, err, err != PRO_TK_NO_ERROR);
+        
+<a name="anchor-145"></a>        err = ProDtlentitydataFontGet (ent_data, font);
+        TEST_CALL_REPORT(&quot;ProDtlentitydataFontGet()&quot;,
+            &quot;ProTestEntInfo()&quot;, err, err != PRO_TK_NO_ERROR);
+        
+        err = ProDtlentitydataWidthGet (ent_data, &amp;width);
+<a name="anchor-146"></a>        TEST_CALL_REPORT(&quot;ProDtlentitydataWidthGet()&quot;,
+            &quot;ProTestEntInfo()&quot;, err, err != PRO_TK_NO_ERROR);
+        ProWstringToString (string, font);
+        ProTKFprintf(fp, &quot;%d\t%d\t%s\t%5.3f\t&quot;,ent_id, crv_type, string, 
+            width);
+<a name="anchor-147"></a>        ProTestColorPrint (fp, color);
+	err = ProDtlentitydataFree( ent_data );
+	TEST_CALL_REPORT(&quot;ProDtlentitydataFree()&quot;,
+			 &quot;ProTestEntInfo()&quot;, err, err != PRO_TK_NO_ERROR);
+    }
+<a name="anchor-148"></a>    fclose (fp);
+    ProStringToWstring(font, fname);
+    err = ProInfoWindowDisplay(font, NULL, NULL);
+    err = ProArrayFree ((ProArray*)&amp;dtl_ent_arr);
+    return (0);
+<a name="anchor-149"></a>}
+
+/*===========================================================================*\
+  Function : ProTestColorPrint 
+  Purpose  : 
+<a name="anchor-150"></a>\*===========================================================================*/
+void ProTestColorPrint (FILE *fp, ProColor color)
+{
+    switch (color.method)
+    {
+<a name="anchor-151"></a>    case PRO_COLOR_METHOD_DEFAULT :
+        ProTKFprintf(fp, &quot;Default\n&quot;);
+        break;
+    case PRO_COLOR_METHOD_TYPE :
+        ProTKFprintf(fp, &quot;Type: %d\n&quot;, color.value.type);
+<a name="anchor-152"></a>        break;
+    case PRO_COLOR_METHOD_RGB :
+        ProTKFprintf(fp, &quot;red:%5.3f green:%5.3f blue:%5.3f\n&quot;,
+            color.value.map.red, color.value.map.green,
+                color.value.map.blue);
+<a name="anchor-153"></a>        break;
+    default :
+        ProTKFprintf(fp, &quot;\n&quot;);
+    break;
+    }
+<a name="anchor-154"></a>}
+
+</pre>
+</body>
+</html>
