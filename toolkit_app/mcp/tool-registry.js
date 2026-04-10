@@ -145,6 +145,40 @@ function getCoreCreoToolDefinitions() {
           `Queued profile-json sketch-first cut on ${reference}/${orient_reference}`
         )
     },
+    create_primary_round: {
+      title: "Create Primary Round",
+      description:
+        "Queue a primary edge-round feature. Official basis: UgEdgeRoundCreate.c, UgRoundTemplate.c, tkuse_Creo10000 round rules.",
+      inputSchema: z.object({
+        radius: z.number().positive().describe("Constant round radius.")
+      }),
+      run: ({ radius }) =>
+        queueSingleAction(
+          "create_primary_round",
+          "create_primary_round",
+          {
+            radius: Number(radius).toFixed(3)
+          },
+          `Queued primary round with radius ${Number(radius).toFixed(3)}`
+        )
+    },
+    create_secondary_round: {
+      title: "Create Secondary Round",
+      description:
+        "Queue an additional edge-round pass using the same validated round pipeline. Official basis: UgEdgeRoundCreate.c, UgRoundTemplate.c, tkuse_Creo10000 round rules.",
+      inputSchema: z.object({
+        radius: z.number().positive().describe("Constant round radius.")
+      }),
+      run: ({ radius }) =>
+        queueSingleAction(
+          "create_secondary_round",
+          "create_secondary_round",
+          {
+            radius: Number(radius).toFixed(3)
+          },
+          `Queued secondary round with radius ${Number(radius).toFixed(3)}`
+        )
+    },
     generate_profile_json_from_prompt: {
       title: "Generate Profile JSON From Prompt",
       description:

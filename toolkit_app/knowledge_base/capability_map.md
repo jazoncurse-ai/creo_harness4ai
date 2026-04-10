@@ -162,6 +162,23 @@ Future agents should treat sketch-first protrusion on newly created datum planes
   Official basis:
   `UgDatumCreate.c`, `TestDtmPln.c`, `SketchFeatureCreate.c`, `TestExtrude.c`, `UgSktExtrusionCut.c`
 
+- `create_revolve_cut_json`
+  Use when the user wants:
+  create an internal-sketch revolve cut from a named sketch plane, a named orientation plane, and an explicit revolve-section JSON file.
+  Queue form:
+  `action=create_revolve_cut_json;reference={place_plane};orient_reference={orient_plane};section_json_file={abs_path};angle={deg}`
+  Semantics:
+  1. load `section_json_file`
+  2. validate `revolve-section.v1`
+  3. create an incomplete revolve-cut feature using the named sketch plane and orientation plane
+  4. use an internal sketch centerline as the revolve axis
+  5. populate the sketch with explicit `line` / `centerline` / `arc` entities
+  6. run section finalize and redefine the feature
+  Current stable section-json baseline:
+  `centerline`, `line`, `arc`
+  Official basis:
+  `UgSktRevolveThinCut.c`, `ProRevolve.h`
+
 - `create_block_on_new_planes`
   Compatibility alias for the same rectangle route.
   Future agents should prefer `create_plane_sketch_extrude`.
@@ -201,6 +218,34 @@ Current bridge baseline:
 - one profile per sketch
 
 The LLM should generate topology, not raw Creo API call sequences.
+
+## Open Path Sketch Interface Contract
+
+Future agents should treat current-model open-path sketch creation as a fixed ready interface:
+
+- `create_helical_seed_sketches_json`
+  Queue form:
+  `action=create_helical_seed_sketches_json;path_json_file={abs_path}[;profile_json_file={abs_path}]`
+  Stable scope:
+  current-model sketch feature creation from split ordinary sketch JSON, with the path sketch allowed to remain open.
+  Mandatory pipeline:
+  1. create incomplete sketch feature on named sketch/orientation planes
+  2. get the feature-owned `PRO_E_SKETCHER` section
+  3. project stable references into the active section
+  4. add open-path geometry entities to that section
+  5. add an explicit `PRO_TK_DIM_LINE` driving dimension for the first line
+  6. add location dimensions from projected references
+  7. run `ProSectionAutodim`
+  8. run `ProSectionRegenerate`
+  9. validate `ProSectionShapeGet`
+  10. write back and redefine the sketch feature
+  Failure-avoidance rules:
+  - do not use the old `manual dims + solve only` route as the mainline
+  - do not skip the explicit first-line length dimension
+  - keep Intent Manager off when using `Solve/Autodim/Regenerate`
+  - log section coordinates and line length before degeneracy checks
+  Official basis:
+  `TestExtrude.c`, `TestSect.c`, `Ug3dSection.c`, `tkuse_Creo10000.pdf`
 
 Future custom shapes should extend this topology layer, not create a new sketch submission path.
 

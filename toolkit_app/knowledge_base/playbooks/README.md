@@ -20,6 +20,9 @@ Only keep procedures that have been run successfully in Creo and confirmed with 
 - `2026-04-07_creo_toolkit_projection_follows_active_sketch_plane_rule.md`
 - `2026-04-07_creo_toolkit_cut_region_interior_rule.md`
 - `2026-04-07_tkuse_creo10000_userguide_anchor_rules.md`
+- `2026-04-08_creo_toolkit_round_interface_packaging.md`
+- `2026-04-08_creo_toolkit_revolve_cut_json_interface.md`
+- `2026-04-09_creo_toolkit_open_path_sketch_interface.md`
 
 ## Project Rules
 

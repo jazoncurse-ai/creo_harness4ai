@@ -8,6 +8,8 @@ This folder exposes a small MCP server on top of the existing `CodexToolkitBridg
 - `create_origin_datum_plane`
 - `create_plane_sketch_extrude`
 - `create_plane_sketch_extrude_cut_json`
+- `create_primary_round`
+- `create_secondary_round`
 - `generate_profile_json_from_prompt`
 - `create_plane_sketch_extrude_from_prompt`
 
@@ -68,6 +70,8 @@ Then use:
 - `POST http://127.0.0.1:39123/tools/create_origin_datum_plane`
 - `POST http://127.0.0.1:39123/tools/create_plane_sketch_extrude`
 - `POST http://127.0.0.1:39123/tools/create_plane_sketch_extrude_cut_json`
+- `POST http://127.0.0.1:39123/tools/create_primary_round`
+- `POST http://127.0.0.1:39123/tools/create_secondary_round`
 - `POST http://127.0.0.1:39123/tools/generate_profile_json_from_prompt`
 - `POST http://127.0.0.1:39123/tools/create_plane_sketch_extrude_from_prompt`
 
@@ -86,6 +90,33 @@ The HTTP shell still writes the canonical queue action into:
 Then run the job inside Creo with:
 
 - `Codex -> Execute Pending Job`
+
+## Round Tool Examples
+
+Primary round:
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri "http://127.0.0.1:39123/tools/create_primary_round" `
+  -ContentType "application/json" `
+  -Body '{"radius":3.0}'
+```
+
+Secondary round:
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri "http://127.0.0.1:39123/tools/create_secondary_round" `
+  -ContentType "application/json" `
+  -Body '{"radius":2.0}'
+```
+
+Packaged round rule:
+
+- these tools queue only the canonical round actions
+- Creo-side selection still follows the validated official strategy:
+  seed edges + tangent-chain continuation
+- radius is passed through as the actual requested radius; it is not silently clamped
 
 ## LLM Profile Generation
 
