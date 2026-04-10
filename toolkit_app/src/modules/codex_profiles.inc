@@ -721,6 +721,8 @@ static int g_codex_open_path_projected_ref_ids[2] = {-1, -1};
 static int g_codex_open_path_translation_enabled = 0;
 static double g_codex_open_path_dx = 0.0;
 static double g_codex_open_path_dy = 0.0;
+static int g_codex_closed_profile_projection_context_enabled = 0;
+static int g_codex_closed_profile_projected_ref_ids[2] = {-1, -1};
 
 static void CodexSetRevolveSectionJsonTranslation(
     int enabled,
@@ -745,6 +747,16 @@ static void CodexSetOpenPathProjectionContext(
     g_codex_open_path_translation_enabled = enabled ? 1 : 0;
     g_codex_open_path_dx = dx;
     g_codex_open_path_dy = dy;
+}
+
+static void CodexSetClosedProfileProjectionContext(
+    int enabled,
+    int projected_ref_id0,
+    int projected_ref_id1)
+{
+    g_codex_closed_profile_projection_context_enabled = enabled ? 1 : 0;
+    g_codex_closed_profile_projected_ref_ids[0] = projected_ref_id0;
+    g_codex_closed_profile_projected_ref_ids[1] = projected_ref_id1;
 }
 
 static void CodexInferRevolveProfileProjectionAnchor(
@@ -1501,12 +1513,14 @@ static ProError CodexLoadHelicalSeedSketchProfilesFromFiles(
 
     if (profile_json_file != NULL && profile_json_file[0] != '\0')
     {
-        status = CodexLoadProfileJsonFromFile(profile_json_file, profile_debug, sizeof(profile_debug));
+        status = CodexLoadRevolveSectionJsonFromFile(profile_json_file, profile_debug, sizeof(profile_debug));
         if (status != PRO_TK_NO_ERROR)
         {
             goto cleanup;
         }
-        g_codex_helical_profile_section_loaded = g_codex_profile_json_loaded;
+        g_codex_helical_profile_section_profile = g_codex_revolve_section_profile;
+        g_codex_helical_profile_section_loaded = g_codex_revolve_section_loaded;
+        CodexClearLoadedRevolveSectionJson();
     }
 
     if (debug_log != NULL && debug_log_size > 0)
@@ -1812,6 +1826,152 @@ static ProError CodexPopulateRevolveSectionProfileDirect(
     return CodexFinalizeSectionWithTrace(stage_name, section, (char *)stage_name, sizeof(stage_name));
 }
 
+static ProError CodexFinalizeHelicalProfileNativeSketchWithTrace(
+    const char *stage_prefix,
+    ProSection section,
+    int horiz_ref_id,
+    int vert_ref_id,
+    int first_line_id,
+    double first_start_x,
+    double first_start_y,
+    double first_line_length,
+    char *last_step,
+    size_t last_step_size)
+{
+    ProError status;
+    ProWSecerror sec_errors = NULL;
+    ProSectionShape shape = PRO_SECSHAPE_EMPTY;
+    Pro2dPnt dim_point;
+    int dim_id = -1;
+    char stage_name[96];
+    char detail_line[192];
+
+    if (section == NULL || first_line_id < 0)
+    {
+        return PRO_TK_BAD_INPUTS;
+    }
+
+    if (horiz_ref_id >= 0)
+    {
+        int dims[2];
+        ProSectionPointType types[2];
+        dims[0] = horiz_ref_id;
+        dims[1] = first_line_id;
+        types[0] = PRO_ENT_CENTER;
+        types[1] = PRO_ENT_START;
+        dim_point[0] = first_start_x / 2.0;
+        dim_point[1] = first_start_y;
+        status = ProSecdimCreate(section, dims, types, 2, PRO_TK_DIM_PNT_PNT_HORIZ, dim_point, &dim_id);
+        CodexDebugStepStatusLine("helical_profile_add_start_coord_horiz_dim", status, last_step, last_step_size);
+        if (status != PRO_TK_NO_ERROR)
+        {
+            return status;
+        }
+    }
+
+    if (vert_ref_id >= 0)
+    {
+        int dims[2];
+        ProSectionPointType types[2];
+        dims[0] = vert_ref_id;
+        dims[1] = first_line_id;
+        types[0] = PRO_ENT_CENTER;
+        types[1] = PRO_ENT_START;
+        dim_point[0] = first_start_x;
+        dim_point[1] = first_start_y / 2.0;
+        status = ProSecdimCreate(section, dims, types, 2, PRO_TK_DIM_PNT_PNT_VERT, dim_point, &dim_id);
+        CodexDebugStepStatusLine("helical_profile_add_start_coord_vert_dim", status, last_step, last_step_size);
+        if (status != PRO_TK_NO_ERROR)
+        {
+            return status;
+        }
+    }
+
+    {
+        int dims[1];
+        ProSectionPointType types[1];
+        dims[0] = first_line_id;
+        types[0] = PRO_ENT_WHOLE;
+        dim_point[0] = first_start_x;
+        dim_point[1] = first_start_y;
+        status = ProSecdimCreate(section, dims, types, 1, PRO_TK_DIM_LINE, dim_point, &dim_id);
+        CodexDebugStepStatusLine("helical_profile_add_line_length_dim", status, last_step, last_step_size);
+        if (status != PRO_TK_NO_ERROR)
+        {
+            return status;
+        }
+        status = ProSecdimValueSet(section, dim_id, first_line_length);
+        CodexDebugStepStatusLine("helical_profile_set_line_length_dim_value", status, last_step, last_step_size);
+        if (status != PRO_TK_NO_ERROR)
+        {
+            return status;
+        }
+    }
+
+    snprintf(stage_name, sizeof(stage_name), "%s_set_section_epsilon", stage_prefix);
+    status = ProSectionEpsilonSet(section, 1.0e-5);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    status = ProSecerrorAlloc(&sec_errors);
+    snprintf(stage_name, sizeof(stage_name), "%s_alloc_sec_errors", stage_prefix);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    snprintf(stage_name, sizeof(stage_name), "%s_autodim_section", stage_prefix);
+    status = ProSectionAutodim(section, &sec_errors);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        CodexLogSectionErrors(stage_prefix, "autodim", sec_errors);
+        ProSecerrorFree(&sec_errors);
+        return status;
+    }
+    ProSecerrorFree(&sec_errors);
+    sec_errors = NULL;
+
+    status = ProSecerrorAlloc(&sec_errors);
+    snprintf(stage_name, sizeof(stage_name), "%s_realloc_sec_errors", stage_prefix);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    snprintf(stage_name, sizeof(stage_name), "%s_regenerate_section", stage_prefix);
+    status = ProSectionRegenerate(section, &sec_errors);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        CodexLogSectionErrors(stage_prefix, "regenerate", sec_errors);
+        ProSecerrorFree(&sec_errors);
+        return status;
+    }
+    ProSecerrorFree(&sec_errors);
+
+    status = ProSectionShapeGet(section, &shape);
+    snprintf(stage_name, sizeof(stage_name), "%s_validate_shape", stage_prefix);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    snprintf(detail_line, sizeof(detail_line), "%s_validate_shape_result=%d", stage_prefix, (int)shape);
+    CodexAppendDebugFile(detail_line);
+    if (shape != PRO_SECSHAPE_1_CLOSED_LOOP)
+    {
+        return PRO_TK_GENERAL_ERROR;
+    }
+    return PRO_TK_NO_ERROR;
+}
+
 static ProError CodexBuildHelicalPathSectionFromSplitJson(ProSection *section, double unused_primary, double unused_secondary)
 {
     ProError status = ProSection2DAlloc(section);
@@ -1865,13 +2025,103 @@ static ProError CodexBuildHelicalProfileSectionFromSplitJson(ProSection *section
 
 static ProError CodexPopulateHelicalProfileSectionFromSplitJson(ProSection section, double unused_primary, double unused_secondary)
 {
+    ProError status = PRO_TK_NO_ERROR;
+    int entity_index;
+    int horiz_ref_id = -1;
+    int vert_ref_id = -1;
+    int first_line_id = -1;
+    double first_start_x = 0.0;
+    double first_start_y = 0.0;
+    double first_line_length = 0.0;
+    char stage_name[64];
+
     (void)unused_primary;
     (void)unused_secondary;
     if (!g_codex_helical_profile_section_loaded)
     {
         return PRO_TK_BAD_CONTEXT;
     }
-    return CodexPopulateRevolveSectionProfileDirect(section, &g_codex_helical_profile_section_profile, "helical_profile_seed_split", 0);
+
+    if (g_codex_closed_profile_projection_context_enabled)
+    {
+        horiz_ref_id = g_codex_closed_profile_projected_ref_ids[0];
+        vert_ref_id = g_codex_closed_profile_projected_ref_ids[1];
+    }
+
+    for (entity_index = 0; entity_index < g_codex_helical_profile_section_profile.entity_count && status == PRO_TK_NO_ERROR; ++entity_index)
+    {
+        const CodexRevolveSectionEntity *entity = &g_codex_helical_profile_section_profile.entities[entity_index];
+        int entity_id = -1;
+
+        if (entity->projection == 1)
+        {
+            continue;
+        }
+
+        if (entity->kind == CODEX_REVOLVE_ENTITY_LINE || entity->kind == CODEX_REVOLVE_ENTITY_CENTERLINE)
+        {
+            Pro2dLinedef line;
+            memset(&line, 0, sizeof(line));
+            line.type = (entity->kind == CODEX_REVOLVE_ENTITY_CENTERLINE) ? PRO_2D_CENTER_LINE : PRO_2D_LINE;
+            line.end1[0] = entity->x1;
+            line.end1[1] = entity->y1;
+            line.end2[0] = entity->x2;
+            line.end2[1] = entity->y2;
+            status = ProSectionEntityAdd(section, (Pro2dEntdef *)&line, &entity_id);
+            if (status == PRO_TK_NO_ERROR && entity->kind == CODEX_REVOLVE_ENTITY_CENTERLINE)
+            {
+                if (horiz_ref_id < 0 && fabs(entity->y1 - entity->y2) <= 1.0e-6)
+                {
+                    horiz_ref_id = entity_id;
+                }
+                if (vert_ref_id < 0 && fabs(entity->x1 - entity->x2) <= 1.0e-6)
+                {
+                    vert_ref_id = entity_id;
+                }
+            }
+            if (status == PRO_TK_NO_ERROR && entity->kind == CODEX_REVOLVE_ENTITY_LINE && first_line_id < 0)
+            {
+                first_line_id = entity_id;
+                first_start_x = entity->x1;
+                first_start_y = entity->y1;
+                first_line_length = sqrt((entity->x2 - entity->x1) * (entity->x2 - entity->x1) +
+                                         (entity->y2 - entity->y1) * (entity->y2 - entity->y1));
+            }
+        }
+        else if (entity->kind == CODEX_REVOLVE_ENTITY_ARC)
+        {
+            Pro2dArcdef arc;
+            memset(&arc, 0, sizeof(arc));
+            arc.type = PRO_2D_ARC;
+            arc.center[0] = entity->center_x;
+            arc.center[1] = entity->center_y;
+            arc.radius = entity->radius;
+            arc.start_angle = entity->start_angle;
+            arc.end_angle = entity->end_angle;
+            status = ProSectionEntityAdd(section, (Pro2dEntdef *)&arc, &entity_id);
+        }
+        else
+        {
+            status = PRO_TK_NOT_IMPLEMENTED;
+        }
+        if (status != PRO_TK_NO_ERROR)
+        {
+            return status;
+        }
+    }
+
+    snprintf(stage_name, sizeof(stage_name), "%s_native", "helical_profile_seed_split");
+    return CodexFinalizeHelicalProfileNativeSketchWithTrace(
+        stage_name,
+        section,
+        horiz_ref_id,
+        vert_ref_id,
+        first_line_id,
+        first_start_x,
+        first_start_y,
+        first_line_length,
+        stage_name,
+        sizeof(stage_name));
 }
 
 static ProError Codex2dBrepAddVertex(Codex2dBrepProfile *profile, double x, double y, int *vertex_index)
@@ -1979,7 +2229,12 @@ static ProError CodexPopulateSectionFrom2dBrep(
     ProError status;
     int loop_index;
     int edge_index;
+    ProSectionShape pre_shape = PRO_SECSHAPE_EMPTY;
+    ProIntlist entity_ids = NULL;
+    int entity_count = 0;
+    int entity_list_index = 0;
     char last_step[96] = "";
+    char detail_line[192];
 
     if (section == NULL || profile == NULL || stage_prefix == NULL || profile->loop_count <= 0)
     {
@@ -2018,10 +2273,59 @@ static ProError CodexPopulateSectionFrom2dBrep(
         }
     }
 
-    status = ProSectionEpsilonSet(section, 0.1);
+    status = ProSectionEpsilonSet(section, strcmp(stage_prefix, "profile_json") == 0 ? 1.0e-5 : 0.1);
     if (status != PRO_TK_NO_ERROR)
     {
         return status;
+    }
+
+    if (strcmp(stage_prefix, "profile_json") == 0)
+    {
+        status = ProSectionEntityIdsGet(section, &entity_ids, &entity_count);
+        CodexAppendStageStatus(detail_line, sizeof(detail_line), "profile_json_entity_ids_get", status);
+        CodexCheckpointDebug(detail_line);
+        if (status == PRO_TK_NO_ERROR)
+        {
+            snprintf(detail_line, sizeof(detail_line), "profile_json_entity_count=%d", entity_count);
+            CodexAppendDebugFile(detail_line);
+            for (entity_list_index = 0; entity_list_index < entity_count; ++entity_list_index)
+            {
+                ProBoolean is_construction = PRO_B_FALSE;
+                ProError construction_status = ProSectionEntityIsConstruction(section, entity_ids[entity_list_index], &is_construction);
+                snprintf(
+                    detail_line,
+                    sizeof(detail_line),
+                    "profile_json_entity_%d_construction=%d(%s);value=%d",
+                    entity_ids[entity_list_index],
+                    construction_status,
+                    CodexErrorLabel(construction_status),
+                    (construction_status == PRO_TK_NO_ERROR && is_construction == PRO_B_TRUE) ? 1 : 0);
+                CodexAppendDebugFile(detail_line);
+                if (construction_status == PRO_TK_NO_ERROR && is_construction == PRO_B_TRUE)
+                {
+                    ProError set_status = ProSectionEntityConstructionSet(section, entity_ids[entity_list_index], PRO_B_FALSE);
+                    snprintf(
+                        detail_line,
+                        sizeof(detail_line),
+                        "profile_json_entity_%d_force_geometry=%d(%s)",
+                        entity_ids[entity_list_index],
+                        set_status,
+                        CodexErrorLabel(set_status));
+                    CodexAppendDebugFile(detail_line);
+                }
+            }
+            ProArrayFree((ProArray *)&entity_ids);
+            entity_ids = NULL;
+        }
+
+        status = ProSectionShapeGet(section, &pre_shape);
+        CodexAppendStageStatus(detail_line, sizeof(detail_line), "profile_json_pre_finalize_shape", status);
+        CodexCheckpointDebug(detail_line);
+        if (status == PRO_TK_NO_ERROR)
+        {
+            snprintf(detail_line, sizeof(detail_line), "profile_json_pre_finalize_shape_result=%d", (int)pre_shape);
+            CodexAppendDebugFile(detail_line);
+        }
     }
 
     return CodexFinalizeSectionWithTrace(stage_prefix, section, last_step, sizeof(last_step));
@@ -2394,7 +2698,7 @@ static ProError CodexFinalizeSectionWithTrace(
     CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
 
     snprintf(stage_name, sizeof(stage_name), "%s_set_section_epsilon", stage_prefix);
-    status = ProSectionEpsilonSet(section, 0.1);
+    status = ProSectionEpsilonSet(section, strcmp(stage_prefix, "profile_json") == 0 ? 1.0e-5 : 0.1);
     CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
     if (status != PRO_TK_NO_ERROR)
     {
@@ -2469,6 +2773,89 @@ static ProError CodexFinalizeSectionWithTrace(
     CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
     if (status != PRO_TK_NO_ERROR)
     {
+        return status;
+    }
+
+    if (shape != PRO_SECSHAPE_1_CLOSED_LOOP)
+    {
+        snprintf(detail_line, sizeof(detail_line), "%s_validate_shape_result=NOT_1_CLOSED_LOOP", stage_prefix);
+        CodexAppendDebugFile(detail_line);
+        if (entity_ids != NULL) ProArrayFree((ProArray *)&entity_ids);
+        return PRO_TK_GENERAL_ERROR;
+    }
+
+    snprintf(detail_line, sizeof(detail_line), "%s_validate_shape_result=1_CLOSED_LOOP", stage_prefix);
+    CodexAppendDebugFile(detail_line);
+    if (entity_ids != NULL) ProArrayFree((ProArray *)&entity_ids);
+    return PRO_TK_NO_ERROR;
+}
+
+static ProError CodexFinalizeSectionRegenerateOnlyWithTrace(
+    const char *stage_prefix,
+    ProSection section,
+    char *last_step,
+    size_t last_step_size)
+{
+    ProError status;
+    ProWSecerror sec_errors = NULL;
+    ProSectionShape shape = PRO_SECSHAPE_EMPTY;
+    ProIntlist entity_ids = NULL;
+    int entity_count = 0;
+    ProMatrix section_location;
+    char stage_name[96];
+    char detail_line[192];
+
+    status = ProSectionEntityIdsGet(section, &entity_ids, &entity_count);
+    snprintf(stage_name, sizeof(stage_name), "%s_pre_regen_entities", stage_prefix);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status == PRO_TK_NO_ERROR)
+    {
+        snprintf(detail_line, sizeof(detail_line), "%s_pre_regen_entity_count=%d", stage_prefix, entity_count);
+        CodexAppendDebugFile(detail_line);
+    }
+
+    status = ProSectionLocationGet(section, section_location);
+    snprintf(stage_name, sizeof(stage_name), "%s_section_location", stage_prefix);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+
+    snprintf(stage_name, sizeof(stage_name), "%s_set_section_epsilon", stage_prefix);
+    status = ProSectionEpsilonSet(section, strcmp(stage_prefix, "profile_json") == 0 ? 1.0e-5 : 0.1);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        if (entity_ids != NULL) ProArrayFree((ProArray *)&entity_ids);
+        return status;
+    }
+
+    status = ProSecerrorAlloc(&sec_errors);
+    snprintf(stage_name, sizeof(stage_name), "%s_alloc_sec_errors", stage_prefix);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        if (entity_ids != NULL) ProArrayFree((ProArray *)&entity_ids);
+        return status;
+    }
+
+    CodexAppendDebugFile("profile_json_skip_autodim=1");
+
+    snprintf(stage_name, sizeof(stage_name), "%s_regenerate_section", stage_prefix);
+    status = ProSectionRegenerate(section, &sec_errors);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        CodexLogSectionErrors(stage_prefix, "regenerate", sec_errors);
+        ProSecerrorFree(&sec_errors);
+        if (entity_ids != NULL) ProArrayFree((ProArray *)&entity_ids);
+        return status;
+    }
+    ProSecerrorFree(&sec_errors);
+
+    status = ProSectionShapeGet(section, &shape);
+    snprintf(stage_name, sizeof(stage_name), "%s_validate_shape", stage_prefix);
+    CodexDebugStepStatusLine(stage_name, status, last_step, last_step_size);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        if (entity_ids != NULL) ProArrayFree((ProArray *)&entity_ids);
         return status;
     }
 

@@ -1,5 +1,71 @@
 /* Auto-extracted feature operations implementation module. */
 
+static int g_codex_last_helical_axis_feature_id = -1;
+static int g_codex_last_helical_path_feature_id = -1;
+static int g_codex_last_helical_profile_feature_id = -1;
+
+static ProError CodexAddEmptySketchSelectSkeleton(ProElement parent_section)
+{
+    ProError status = PRO_TK_NO_ERROR;
+    ProElement elem = NULL;
+    ProElement sec_select = NULL;
+    ProElement curve_collection = NULL;
+    ProElement surf_chain_cmpnd = NULL;
+    ProElement surf_chain_method = NULL;
+    ProElement surf_chain_ref_surfs = NULL;
+    ProElement surf_chain_surf = NULL;
+    ProElement surf_chain_ref = NULL;
+    ProElement bln_verts = NULL;
+    ProElement sec_use_sketch = NULL;
+
+    if (parent_section == NULL)
+    {
+        return PRO_TK_BAD_INPUTS;
+    }
+
+    status = ProElementAlloc(PRO_E_SEC_USE_SKETCH, &sec_use_sketch);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(parent_section, NULL, sec_use_sketch);
+
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_SELECT, &sec_select);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(parent_section, NULL, sec_select);
+
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_CURVE_COLLECTION_APPL, &curve_collection);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(sec_select, NULL, curve_collection);
+
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SURF_CHAIN_CMPND, &surf_chain_cmpnd);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(sec_select, NULL, surf_chain_cmpnd);
+
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_SURF_CHAIN_METHOD, 0, &surf_chain_method);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(surf_chain_cmpnd, NULL, surf_chain_method);
+
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SURF_CHAIN_REF_SURFS, &surf_chain_ref_surfs);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(surf_chain_cmpnd, NULL, surf_chain_ref_surfs);
+
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SURF_CHAIN_SURF, &surf_chain_surf);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(surf_chain_ref_surfs, NULL, surf_chain_surf);
+
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SURF_CHAIN_REF, &surf_chain_ref);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(surf_chain_surf, NULL, surf_chain_ref);
+
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_BLN_VERTS, &bln_verts);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(sec_select, NULL, bln_verts);
+
+    if (status != PRO_TK_NO_ERROR)
+    {
+        if (sec_use_sketch != NULL) ProElementFree(&sec_use_sketch);
+        if (bln_verts != NULL) ProElementFree(&bln_verts);
+        if (surf_chain_ref != NULL) ProElementFree(&surf_chain_ref);
+        if (surf_chain_surf != NULL) ProElementFree(&surf_chain_surf);
+        if (surf_chain_ref_surfs != NULL) ProElementFree(&surf_chain_ref_surfs);
+        if (surf_chain_method != NULL) ProElementFree(&surf_chain_method);
+        if (surf_chain_cmpnd != NULL) ProElementFree(&surf_chain_cmpnd);
+        if (curve_collection != NULL) ProElementFree(&curve_collection);
+        if (sec_select != NULL) ProElementFree(&sec_select);
+    }
+
+    return status;
+}
+
 static void CodexComputeBracketSecondaryProfile(
     double length,
     double width,
@@ -1300,6 +1366,296 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     ProSelection model_sel = NULL;
     ProSelection place_plane_sel = NULL;
     ProSelection orient_plane_sel = NULL;
+    ProSelection axis_sel = NULL;
+    ProSelection proj_refs[2] = {NULL, NULL};
+    ProElement root = NULL;
+    ProElement elem = NULL;
+    ProElement spine_elem = NULL;
+    ProElement spine_setup = NULL;
+    ProElement spine_plane_shell = NULL;
+    ProElement section_elem = NULL;
+    ProElement section_setup = NULL;
+    ProElement sweep_attr = NULL;
+    ProElement created_elemtree = NULL;
+    ProElement created_elemtree_after1st = NULL;
+    ProElement sketch_element = NULL;
+    ProElempath sketch_path = NULL;
+    ProElempathItem sketch_path_items[2];
+    ProSection section = NULL;
+    ProAsmcomppath comp_path;
+    ProSelection place_plane_tree_sel = NULL;
+    ProSelection orient_plane_tree_sel = NULL;
+    ProReference axis_ref = NULL;
+    ProReference sketch_plane_ref = NULL;
+    ProReference orient_plane_ref = NULL;
+    wchar_t feature_name[PRO_NAME_SIZE];
+    wchar_t place_plane_name[PRO_NAME_SIZE];
+    wchar_t orient_plane_name[PRO_NAME_SIZE];
+    int axis_feature_id = -1;
+    int orient_dir_value = PRO_SEC_ORIENT_DIR_UP;
+    int projected_ref_ids[2] = {-1, -1};
+    char stage_log[2048] = "";
+
+    memset(&errors, 0, sizeof(errors));
+    memset(&feature, 0, sizeof(feature));
+    memset(&model_item, 0, sizeof(model_item));
+    memset(&comp_path, 0, sizeof(comp_path));
+    if (out_errors != NULL) memset(out_errors, 0, sizeof(*out_errors));
+
+    ProStringToWstring(feature_name, "CDEX_STAGED_3D_SWEEP_CUT");
+    ProStringToWstring(place_plane_name, "RIGHT");
+    ProStringToWstring(orient_plane_name, "FRONT");
+    if (g_codex_helical_sweep_profile.reference[0] != '\0')
+    {
+        ProStringToWstring(place_plane_name, g_codex_helical_sweep_profile.reference);
+    }
+    if (g_codex_helical_sweep_profile.orient_reference[0] != '\0')
+    {
+        ProStringToWstring(orient_plane_name, g_codex_helical_sweep_profile.orient_reference);
+    }
+
+    CodexAppendDebugFile("mode=staged_3d_sweep_cut");
+
+    if (!g_codex_helical_sweep_loaded)
+    {
+        status = PRO_TK_BAD_CONTEXT;
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_json_not_loaded", status);
+        goto cleanup;
+    }
+
+    status = CodexFindNamedSurfaceSelection(solid, place_plane_name, &place_plane_sel);
+    if (status == PRO_TK_NO_ERROR) status = CodexFindNamedSurfaceSelection(solid, orient_plane_name, &orient_plane_sel);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_find_planes", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    orient_dir_value = CodexPlaceholderOrientDirChoose(place_plane_sel, orient_plane_sel);
+
+    if (g_codex_last_helical_axis_feature_id > 0)
+    {
+        status = CodexFindAxisSelectionFromFeatureId(solid, g_codex_last_helical_axis_feature_id, &axis_sel);
+        if (status == PRO_TK_NO_ERROR)
+        {
+            axis_feature_id = g_codex_last_helical_axis_feature_id;
+            CodexAppendText(stage_log, sizeof(stage_log), "; staged_3d_axis=reuse_last_created");
+        }
+    }
+    if (status != PRO_TK_NO_ERROR || axis_sel == NULL)
+    {
+        status = CodexCreateAxisFromRightAndFront(solid, &axis_feature_id);
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_axis_feature_create", status);
+        CodexCheckpointDebug(stage_log);
+        if (status != PRO_TK_NO_ERROR) goto cleanup;
+        status = CodexFindAxisSelectionFromFeatureId(solid, axis_feature_id, &axis_sel);
+        if (status == PRO_TK_NO_ERROR)
+        {
+            CodexAppendText(stage_log, sizeof(stage_log), "; staged_3d_axis=new_axis_from_right_front");
+        }
+    }
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_find_axis", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProSelectionCopy(place_plane_sel, &place_plane_tree_sel);
+    if (status == PRO_TK_NO_ERROR) status = ProSelectionCopy(orient_plane_sel, &orient_plane_tree_sel);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_copy_plane_refs", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProElementAlloc(PRO_E_FEATURE_TREE, &root);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FEATURE_TYPE, PRO_FEAT_CUT, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FEATURE_FORM, PRO_SWEEP, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_FEATURE_NAME, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementWstringSet(elem, feature_name);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_root", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProElementAlloc(PRO_E_SWEEP_SPINE, &spine_elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, spine_elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_SETUP, &spine_setup);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(spine_elem, NULL, spine_setup);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_METHOD, PRO_SEC_SKETCH, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(spine_setup, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SECTION_PLANE, &spine_plane_shell);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(spine_setup, NULL, spine_plane_shell);
+    if (status == PRO_TK_NO_ERROR) status = ProSelectionToReference(place_plane_tree_sel, &sketch_plane_ref);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_PLANE, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementReferenceSet(elem, sketch_plane_ref);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(spine_plane_shell, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_PLANE_VIEW_DIR, PRO_SEC_VIEW_DIR_SIDE_ONE, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(spine_plane_shell, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_PLANE_ORIENT_DIR, orient_dir_value, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(spine_plane_shell, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProSelectionToReference(orient_plane_tree_sel, &orient_plane_ref);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_PLANE_ORIENT_REF, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementReferenceSet(elem, orient_plane_ref);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(spine_plane_shell, NULL, elem);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_spine_setup", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProElementAlloc(PRO_E_SWEEP_SECTION, &section_elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, section_elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_SETUP, &section_setup);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(section_elem, NULL, section_setup);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_METHOD, PRO_SEC_SKETCH, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(section_setup, NULL, elem);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_section_setup", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = CodexElementInt(PRO_E_EXT_SURF_CUT_SOLID_TYPE, 917, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_REMOVE_MATERIAL, 916, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FEAT_FORM_IS_THIN, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_MATRLSIDE, 2, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementDouble(PRO_E_THICKNESS, 0.0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SWP_ATTR, &sweep_attr);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, sweep_attr);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_END_SRF_ATTR, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(sweep_attr, NULL, elem);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_core_flags", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProMdlToModelitem((ProMdl)solid, &model_item);
+    if (status == PRO_TK_NO_ERROR) status = ProSelectionAlloc(NULL, &model_item, &model_sel);
+    if (status == PRO_TK_NO_ERROR) status = ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts);
+    if (status == PRO_TK_NO_ERROR) opts[0] = PRO_FEAT_CR_INCOMPLETE_FEAT;
+    if (status == PRO_TK_NO_ERROR) status = ProFeatureWithoptionsCreate(model_sel, root, opts, PRO_REGEN_NO_FLAGS, &feature, &errors);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_create_incomplete", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProFeatureElemtreeExtract(&feature, NULL, PRO_FEAT_EXTRACT_NO_OPTS, &created_elemtree);
+    if (status == PRO_TK_NO_ERROR) status = ProElempathAlloc(&sketch_path);
+    if (status == PRO_TK_NO_ERROR)
+    {
+        sketch_path_items[0].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
+        sketch_path_items[0].path_item.elem_id = PRO_E_SWEEP_SPINE;
+        sketch_path_items[1].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
+        sketch_path_items[1].path_item.elem_id = PRO_E_SKETCHER;
+        status = ProElempathDataSet(sketch_path, sketch_path_items, 2);
+    }
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementGet(created_elemtree, sketch_path, &sketch_element);
+    if (status == PRO_TK_NO_ERROR) status = ProElementSpecialvalueGet(sketch_element, NULL, (ProAppData *)&section);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_get_spine_section", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    projected_ref_ids[0] = -1;
+    projected_ref_ids[1] = -1;
+    status = CodexFindNamedProjectionPlaneSelection(solid, orient_plane_name, &proj_refs[0]);
+    if (status == PRO_TK_NO_ERROR) status = ProSectionEntityFromProjection(section, proj_refs[0], &projected_ref_ids[0]);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        CodexAppendText(stage_log, sizeof(stage_log), "; staged_3d_spine_proj0_skip");
+        status = PRO_TK_NO_ERROR;
+    }
+    if (axis_sel != NULL)
+    {
+        ProError secondary_status = ProSectionEntityFromProjection(section, axis_sel, &projected_ref_ids[1]);
+        if (secondary_status != PRO_TK_NO_ERROR)
+        {
+            CodexAppendText(stage_log, sizeof(stage_log), "; staged_3d_spine_axis_proj_skip");
+        }
+    }
+    CodexSetOpenPathProjectionContext(1, projected_ref_ids[0], projected_ref_ids[1], 0.0, 0.0);
+    status = CodexPopulateHelicalPathSectionFromSplitJson(section, 0.0, 0.0);
+    CodexSetOpenPathProjectionContext(0, -1, -1, 0.0, 0.0);
+    if (status == PRO_TK_NO_ERROR) status = ProElementSpecialvalueSet(sketch_element, (ProAppData)section);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_define_spine", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    if (redefine_opts == NULL)
+    {
+        status = ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&redefine_opts);
+        if (status == PRO_TK_NO_ERROR) redefine_opts[0] = PRO_FEAT_CR_DEFINE_MISS_ELEMS;
+    }
+    if (status == PRO_TK_NO_ERROR) status = ProFeatureWithoptionsRedefine(NULL, &feature, created_elemtree, redefine_opts, PRO_REGEN_NO_FLAGS, &errors);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_redefine_spine", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    if (sketch_path != NULL)
+    {
+        ProElempathFree(&sketch_path);
+        sketch_path = NULL;
+    }
+    if (created_elemtree != NULL)
+    {
+        ProFeatureElemtreeFree(&feature, created_elemtree);
+        created_elemtree = NULL;
+    }
+
+    status = ProFeatureElemtreeExtract(&feature, NULL, PRO_FEAT_EXTRACT_NO_OPTS, &created_elemtree_after1st);
+    if (status == PRO_TK_NO_ERROR) status = ProElempathAlloc(&sketch_path);
+    if (status == PRO_TK_NO_ERROR)
+    {
+        sketch_path_items[0].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
+        sketch_path_items[0].path_item.elem_id = PRO_E_SWEEP_SECTION;
+        sketch_path_items[1].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
+        sketch_path_items[1].path_item.elem_id = PRO_E_SKETCHER;
+        status = ProElempathDataSet(sketch_path, sketch_path_items, 2);
+    }
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementGet(created_elemtree_after1st, sketch_path, &sketch_element);
+    if (status == PRO_TK_NO_ERROR) status = ProElementSpecialvalueGet(sketch_element, NULL, (ProAppData *)&section);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_get_profile_section", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    projected_ref_ids[0] = -1;
+    projected_ref_ids[1] = -1;
+    status = CodexFindNamedProjectionPlaneSelection(solid, orient_plane_name, &proj_refs[0]);
+    if (status == PRO_TK_NO_ERROR) status = ProSectionEntityFromProjection(section, proj_refs[0], &projected_ref_ids[0]);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        CodexAppendText(stage_log, sizeof(stage_log), "; staged_3d_profile_proj0_skip");
+        status = PRO_TK_NO_ERROR;
+    }
+    if (status == PRO_TK_NO_ERROR)
+    {
+        ProError secondary_status = CodexProjectSecondaryReferencePlane(
+            solid,
+            section,
+            place_plane_name,
+            orient_plane_name,
+            &projected_ref_ids[1]);
+        if (secondary_status != PRO_TK_NO_ERROR)
+        {
+            CodexAppendText(stage_log, sizeof(stage_log), "; staged_3d_profile_proj1_skip");
+        }
+    }
+    CodexSetClosedProfileProjectionContext(1, projected_ref_ids[0], projected_ref_ids[1]);
+    status = CodexPopulateHelicalProfileSectionFromSplitJson(section, 0.0, 0.0);
+    CodexSetClosedProfileProjectionContext(0, -1, -1);
+    if (status == PRO_TK_NO_ERROR) status = ProElementSpecialvalueSet(sketch_element, (ProAppData)section);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_define_profile", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProFeatureWithoptionsRedefine(NULL, &feature, created_elemtree_after1st, redefine_opts, PRO_REGEN_NO_FLAGS, &errors);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "staged_3d_sweep_redefine_profile", status);
+    CodexCheckpointDebug(stage_log);
+
+    ProError status = PRO_TK_NO_ERROR;
+    ProErrorlist errors;
+    ProFeature feature;
+    ProFeatureCreateOptions *opts = NULL;
+    ProFeatureCreateOptions *redefine_opts = NULL;
+    ProModelitem model_item;
+    ProSelection model_sel = NULL;
+    ProSelection place_plane_sel = NULL;
+    ProSelection orient_plane_sel = NULL;
     ProSelection cylinder_surface_sel = NULL;
     ProSelection axis_sel = NULL;
     ProSelection proj_refs[2] = {NULL, NULL};
@@ -1316,13 +1672,11 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     ProElement frame_user_x = NULL;
     ProElement path_comp = NULL;
     ProElement path_setup = NULL;
-    ProElement profile_comp = NULL;
-    ProElement profile_sec_type = NULL;
-    ProElement profile_section = NULL;
+    ProElement std_section = NULL;
     ProElement profile_setup = NULL;
-    ProElement sweep_attr = NULL;
     ProElement hlswp_arr = NULL;
     ProElement hlswp_cmps = NULL;
+    ProElement revolve_axis = NULL;
     ProElement created_elemtree = NULL;
     ProElement created_elemtree_after1st = NULL;
     ProElement sketch_element = NULL;
@@ -1338,9 +1692,7 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     int projected_ref_ids[3] = {-1, -1, -1};
     int orient_dir_value = PRO_SEC_ORIENT_DIR_UP;
     int remove_material_value = 916;
-    ProCollection traj_collection = NULL;
-    ProCrvcollinstr traj_instr = NULL;
-    ProReference traj_ref = NULL;
+    ProReference axis_ref = NULL;
 
     memset(&errors, 0, sizeof(errors));
     memset(&feature, 0, sizeof(feature));
@@ -1389,16 +1741,32 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     orient_dir_value = CodexPlaceholderOrientDirChoose(place_plane_sel, orient_plane_sel);
     CodexCheckpointDebug(stage_log);
 
-    status = CodexCreateDatumAxisFromNamedPlanes(solid, L"RIGHT", L"FRONT", &axis_feature_id);
-    CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_axis_feature_create", status);
-    CodexCheckpointDebug(stage_log);
-    if (status == PRO_TK_NO_ERROR)
+    if (g_codex_last_helical_axis_feature_id > 0)
     {
-        status = CodexFindAxisSelectionFromFeatureId(solid, axis_feature_id, &axis_sel);
+        status = CodexFindAxisSelectionFromFeatureId(solid, g_codex_last_helical_axis_feature_id, &axis_sel);
+        if (status == PRO_TK_NO_ERROR && axis_sel != NULL)
+        {
+            axis_feature_id = g_codex_last_helical_axis_feature_id;
+            CodexAppendText(stage_log, sizeof(stage_log), "; helical_axis=reuse_last_created");
+        }
     }
-    if (status == PRO_TK_NO_ERROR && axis_sel != NULL)
+    else
     {
-        CodexAppendText(stage_log, sizeof(stage_log), "; helical_axis=new_axis_from_right_front");
+        status = PRO_TK_E_NOT_FOUND;
+    }
+    if (status != PRO_TK_NO_ERROR || axis_sel == NULL)
+    {
+        status = CodexCreateDatumAxisFromNamedPlanes(solid, L"RIGHT", L"FRONT", &axis_feature_id);
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_axis_feature_create", status);
+        CodexCheckpointDebug(stage_log);
+        if (status == PRO_TK_NO_ERROR)
+        {
+            status = CodexFindAxisSelectionFromFeatureId(solid, axis_feature_id, &axis_sel);
+        }
+        if (status == PRO_TK_NO_ERROR && axis_sel != NULL)
+        {
+            CodexAppendText(stage_log, sizeof(stage_log), "; helical_axis=new_axis_from_right_front");
+        }
     }
     CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_find_axis", status);
     CodexCheckpointDebug(stage_log);
@@ -1409,7 +1777,7 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
     if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FEATURE_FORM, PRO_SWEEP, &elem);
     if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
-    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_SWEEP_TYPE, PRO_SWEEP_TYPE_MULTI_TRAJ, &elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_SWEEP_TYPE, 0, &elem);
     if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
     if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_FEATURE_NAME, &elem);
     if (status == PRO_TK_NO_ERROR) status = ProElementWstringSet(elem, helical_feature_name);
@@ -1418,43 +1786,14 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     CodexCheckpointDebug(stage_log);
     if (status != PRO_TK_NO_ERROR) goto cleanup;
 
-    status = ProElementAlloc(PRO_E_SWEEP_FRAME_COMP, &frame_comp);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, frame_comp);
-    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_FRM_OPT_TRAJ, &frame_traj_arr);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_comp, NULL, frame_traj_arr);
-    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_OPT_TRAJ, &frame_traj);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_traj_arr, NULL, frame_traj);
-    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_METHOD, PRO_SEC_SELECT, &elem);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_traj, NULL, elem);
-    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_SELECT, &frame_traj_select);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_traj, NULL, frame_traj_select);
-    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_CURVE_COLLECTION_APPL, &frame_curve_collection);
-    if (status == PRO_TK_NO_ERROR) status = ProCrvcollectionAlloc(&traj_collection);
-    if (status == PRO_TK_NO_ERROR) status = ProCrvcollinstrAlloc(PRO_CURVCOLL_ADD_ONE_INSTR, &traj_instr);
-    CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_axis_sel_ready_for_traj", axis_sel != NULL ? PRO_TK_NO_ERROR : PRO_TK_E_NOT_FOUND);
-    CodexCheckpointDebug(stage_log);
-    if (status == PRO_TK_NO_ERROR && axis_sel != NULL) status = ProSelectionToReference(axis_sel, &traj_ref);
-    CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_axis_sel_to_traj_ref", status);
-    CodexCheckpointDebug(stage_log);
-    if (status == PRO_TK_NO_ERROR) status = ProCrvcollinstrReferenceAdd(traj_instr, traj_ref);
-    if (status == PRO_TK_NO_ERROR) status = ProCrvcollectionInstructionAdd(traj_collection, traj_instr);
-    if (status == PRO_TK_NO_ERROR) status = ProElementCollectionSet(frame_curve_collection, traj_collection);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_traj_select, NULL, frame_curve_collection);
-    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_FRAME_SETUP, &frame_setup);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_comp, NULL, frame_setup);
-    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FRM_NORMAL, PRO_FRAME_NORM_ORIGIN, &frame_normal);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_setup, NULL, frame_normal);
-    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FRM_ORIENT, PRO_FRAME_MIN, &frame_orient);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_setup, NULL, frame_orient);
-    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FRM_USER_X, PRO_FRAME_DEFAULT_START_X, &frame_user_x);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_setup, NULL, frame_user_x);
-    CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_frame_comp", status);
+    if (status == PRO_TK_NO_ERROR) status = ProSelectionToReference(axis_sel, &axis_ref);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_axis_ref", status);
     CodexCheckpointDebug(stage_log);
     if (status != PRO_TK_NO_ERROR) goto cleanup;
 
     status = ProElementAlloc(PRO_E_HLSWP_SWP_SECTION, &path_comp);
     if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, path_comp);
-    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_METHOD, PRO_SEC_SKETCH, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SEC_USE_SKETCH, &elem);
     if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(path_comp, NULL, elem);
     if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_SETUP_PLANE, &path_setup);
     if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(path_comp, NULL, path_setup);
@@ -1489,16 +1828,12 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     CodexCheckpointDebug(stage_log);
     if (status != PRO_TK_NO_ERROR) goto cleanup;
 
-    status = ProElementAlloc(PRO_E_SWEEP_PROF_COMP, &profile_comp);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, profile_comp);
-    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_SWP_SEC_TYPE, PRO_SWEEP_CONST_SECTION, &profile_sec_type);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(profile_comp, NULL, profile_sec_type);
-    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SWEEP_SECTION, &profile_section);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(profile_comp, NULL, profile_section);
-    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_METHOD, PRO_SEC_SKETCH, &elem);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(profile_section, NULL, elem);
+    status = ProElementAlloc(PRO_E_STD_SECTION, &std_section);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, std_section);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SEC_USE_SKETCH, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(std_section, NULL, elem);
     if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_SETUP_PLANE, &profile_setup);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(profile_section, NULL, profile_setup);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(std_section, NULL, profile_setup);
     if (status == PRO_TK_NO_ERROR) status = CodexElementSelection(PRO_E_STD_SEC_PLANE, place_plane_sel, &elem);
     if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(profile_setup, NULL, elem);
     if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_PLANE_VIEW_DIR, PRO_SEC_VIEW_DIR_SIDE_ONE, &elem);
@@ -1511,11 +1846,37 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     CodexCheckpointDebug(stage_log);
     if (status != PRO_TK_NO_ERROR) goto cleanup;
 
-    CodexAppendText(stage_log, sizeof(stage_log), "; helical_minimal_official_sweep=1");
-    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SWP_ATTR, &sweep_attr);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, sweep_attr);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_HLSWP_SK_ORIENT_OPT, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_HLSWP_SKET_FLIP_OPT, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_REVOLVE_AXIS, &revolve_axis);
+    if (status == PRO_TK_NO_ERROR) status = ProElementReferenceSet(revolve_axis, axis_ref);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, revolve_axis);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_REVOLVE_AXIS_OPT, -1, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_HLSWP_ARR, &hlswp_arr);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, hlswp_arr);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_HLSWP_CMPS, &hlswp_cmps);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(hlswp_arr, NULL, hlswp_cmps);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_HLSWP_PITCH_REF, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(hlswp_cmps, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementDouble(PRO_E_HLSWP_PITCH_VAL, g_codex_helical_sweep_profile.pitch, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(hlswp_cmps, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_HLSWP_PITCH_REF_OPT, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(hlswp_cmps, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementDouble(PRO_E_HLSWP_DBL_PARAM, 0.0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(hlswp_cmps, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementDouble(PRO_E_HLSWP_REF_VALUE, 0.0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(hlswp_cmps, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_HLSWP_SEC_OPT, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
     if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_END_SRF_ATTR, 0, &elem);
-    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(sweep_attr, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_HLSWP_HAND_OPT, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_HLSWP_HLX_CRV_OPT, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
     CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_pitch_block", status);
     CodexCheckpointDebug(stage_log);
     if (status != PRO_TK_NO_ERROR) goto cleanup;
@@ -1534,6 +1895,8 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     if (status != PRO_TK_NO_ERROR) goto cleanup;
 
     status = ProFeatureElemtreeExtract(&feature, NULL, PRO_FEAT_EXTRACT_NO_OPTS, &created_elemtree);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_extract_after_create", status);
+    CodexCheckpointDebug(stage_log);
     if (status == PRO_TK_NO_ERROR) status = ProElempathAlloc(&sketch_path);
     if (status == PRO_TK_NO_ERROR)
     {
@@ -1634,14 +1997,12 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     if (status == PRO_TK_NO_ERROR) status = ProElempathAlloc(&sketch_path);
     if (status == PRO_TK_NO_ERROR)
     {
-        ProElempathItem profile_path_items[3];
+        ProElempathItem profile_path_items[2];
         profile_path_items[0].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
-        profile_path_items[0].path_item.elem_id = PRO_E_SWEEP_PROF_COMP;
+        profile_path_items[0].path_item.elem_id = PRO_E_STD_SECTION;
         profile_path_items[1].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
-        profile_path_items[1].path_item.elem_id = PRO_E_SWEEP_SECTION;
-        profile_path_items[2].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
-        profile_path_items[2].path_item.elem_id = PRO_E_SKETCHER;
-        status = ProElempathDataSet(sketch_path, profile_path_items, 3);
+        profile_path_items[1].path_item.elem_id = PRO_E_SKETCHER;
+        status = ProElempathDataSet(sketch_path, profile_path_items, 2);
     }
     if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementGet(created_elemtree_after1st, sketch_path, &sketch_element);
     if (status == PRO_TK_NO_ERROR) status = ProElementSpecialvalueGet(sketch_element, NULL, (ProAppData *)&section);
@@ -1669,7 +2030,15 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
         }
     }
     {
+        int horiz_ref_id = -1;
+        int vert_ref_id = -1;
+        int first_line_id = -1;
+        double first_start_x = 0.0;
+        double first_start_y = 0.0;
+        double first_line_length = 0.0;
         int entity_index;
+        horiz_ref_id = projected_ref_ids[0];
+        vert_ref_id = projected_ref_ids[1];
         for (entity_index = 0; entity_index < g_codex_helical_sweep_profile.profile_section.entity_count && status == PRO_TK_NO_ERROR; ++entity_index)
         {
             const CodexHelicalSweepEntity *entity = &g_codex_helical_sweep_profile.profile_section.entities[entity_index];
@@ -1684,6 +2053,14 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
                 line.end2[0] = entity->x2;
                 line.end2[1] = entity->y2;
                 status = ProSectionEntityAdd(section, (Pro2dEntdef *)&line, &entity_id);
+                if (status == PRO_TK_NO_ERROR && entity->kind == CODEX_HLSWP_ENTITY_LINE && first_line_id < 0)
+                {
+                    first_line_id = entity_id;
+                    first_start_x = entity->x1;
+                    first_start_y = entity->y1;
+                    first_line_length = sqrt((entity->x2 - entity->x1) * (entity->x2 - entity->x1) +
+                                             (entity->y2 - entity->y1) * (entity->y2 - entity->y1));
+                }
             }
             else if (entity->kind == CODEX_HLSWP_ENTITY_ARC)
             {
@@ -1698,8 +2075,21 @@ static ProError CodexCreateHelicalSweepCutFromLoadedJson(
                 status = ProSectionEntityAdd(section, (Pro2dEntdef *)&arc, &entity_id);
             }
         }
+        if (status == PRO_TK_NO_ERROR)
+        {
+            status = CodexFinalizeHelicalProfileNativeSketchWithTrace(
+                "helical_profile_native",
+                section,
+                horiz_ref_id,
+                vert_ref_id,
+                first_line_id,
+                first_start_x,
+                first_start_y,
+                first_line_length,
+                stage_log,
+                sizeof(stage_log));
+        }
     }
-    if (status == PRO_TK_NO_ERROR) status = CodexFinalizeSectionWithTrace("helical_profile", section, stage_log, sizeof(stage_log));
     if (status == PRO_TK_NO_ERROR) status = ProElementSpecialvalueSet(sketch_element, (ProAppData)section);
     if (status == PRO_TK_NO_ERROR) status = ProFeatureWithoptionsRedefine(&comp_path, &feature, created_elemtree_after1st, redefine_opts, PRO_REGEN_NO_FLAGS, &errors);
     CodexAppendStageStatus(stage_log, sizeof(stage_log), "helical_redefine_profile", status);
@@ -1887,6 +2277,280 @@ cleanup:
     if (root != NULL) ProElementFree(&root);
     if (axis_sel != NULL) ProSelectionFree(&axis_sel);
     if (model_sel != NULL) ProSelectionFree(&model_sel);
+    return status;
+}
+
+static ProError CodexCreateCurveDrivenSweepCutFromLoadedJson(
+    ProSolid solid,
+    ProErrorlist *out_errors,
+    char *debug_log,
+    size_t debug_log_size)
+{
+    ProError status = PRO_TK_NO_ERROR;
+    ProErrorlist errors;
+    ProFeature feature;
+    ProFeatureCreateOptions *opts = NULL;
+    ProFeatureCreateOptions *redefine_opts = NULL;
+    ProModelitem model_item;
+    ProSelection model_sel = NULL;
+    ProSelection traj_sel = NULL;
+    ProSelection place_plane_sel = NULL;
+    ProSelection orient_plane_sel = NULL;
+    ProElement root = NULL;
+    ProElement elem = NULL;
+    ProElement frame_comp = NULL;
+    ProElement frame_traj_arr = NULL;
+    ProElement frame_traj = NULL;
+    ProElement frame_traj_select = NULL;
+    ProElement frame_curve_collection = NULL;
+    ProElement frame_setup = NULL;
+    ProElement profile_comp = NULL;
+    ProElement profile_sec_type = NULL;
+    ProElement profile_section = NULL;
+    ProElement sweep_attr = NULL;
+    ProElement created_elemtree = NULL;
+    ProElement sketch_element = NULL;
+    ProCollection traj_collection = NULL;
+    ProCrvcollinstr traj_instr = NULL;
+    ProReference traj_ref = NULL;
+    ProElempath sketch_path = NULL;
+    ProElempathItem sketch_path_items[3];
+    ProSection section = NULL;
+    ProAsmcomppath comp_path;
+    wchar_t feature_name[PRO_NAME_SIZE];
+    wchar_t place_plane_name[PRO_NAME_SIZE];
+    wchar_t orient_plane_name[PRO_NAME_SIZE];
+    int projected_ref_ids[2] = {-1, -1};
+    ProSelection proj_refs[1] = {NULL};
+    int first_line_id = -1;
+    double first_start_x = 0.0;
+    double first_start_y = 0.0;
+    double first_line_length = 0.0;
+    int entity_index;
+    int orient_dir_value = PRO_SEC_ORIENT_DIR_UP;
+    char stage_log[2048] = "";
+
+    memset(&errors, 0, sizeof(errors));
+    memset(&feature, 0, sizeof(feature));
+    memset(&model_item, 0, sizeof(model_item));
+    memset(&comp_path, 0, sizeof(comp_path));
+    if (out_errors != NULL) memset(out_errors, 0, sizeof(*out_errors));
+
+    ProStringToWstring(feature_name, "CDEX_SPIRAL_SWEEP_CUT");
+    ProStringToWstring(place_plane_name, "RIGHT");
+    ProStringToWstring(orient_plane_name, "FRONT");
+
+    CodexAppendDebugFile("mode=curve_driven_sweep_cut");
+
+    if (g_codex_last_helical_path_feature_id <= 0)
+    {
+        status = PRO_TK_E_NOT_FOUND;
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_find_path_curve_feature", status);
+        goto cleanup;
+    }
+
+    status = CodexFindCurveSelectionFromFeatureId(solid, g_codex_last_helical_path_feature_id, &traj_sel);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_find_path_curve_feature", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = CodexFindNamedSurfaceSelection(solid, place_plane_name, &place_plane_sel);
+    if (status == PRO_TK_NO_ERROR) status = CodexFindNamedSurfaceSelection(solid, orient_plane_name, &orient_plane_sel);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_find_planes", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    orient_dir_value = CodexPlaceholderOrientDirChoose(place_plane_sel, orient_plane_sel);
+
+    status = ProElementAlloc(PRO_E_FEATURE_TREE, &root);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FEATURE_TYPE, PRO_FEAT_CUT, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FEATURE_FORM, PRO_SWEEP, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_SWEEP_TYPE, PRO_SWEEP_TYPE_MULTI_TRAJ, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_FEATURE_NAME, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementWstringSet(elem, feature_name);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_root", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProElementAlloc(PRO_E_SWEEP_FRAME_COMP, &frame_comp);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, frame_comp);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_FRM_OPT_TRAJ, &frame_traj_arr);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_comp, NULL, frame_traj_arr);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_OPT_TRAJ, &frame_traj);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_traj_arr, NULL, frame_traj);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_METHOD, PRO_SEC_SELECT, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_traj, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_SEC_SELECT, &frame_traj_select);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_traj, NULL, frame_traj_select);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_CURVE_COLLECTION_APPL, &frame_curve_collection);
+    if (status == PRO_TK_NO_ERROR) status = ProCrvcollectionAlloc(&traj_collection);
+    if (status == PRO_TK_NO_ERROR) status = ProCrvcollinstrAlloc(PRO_CURVCOLL_ADD_ONE_INSTR, &traj_instr);
+    if (status == PRO_TK_NO_ERROR) status = ProSelectionToReference(traj_sel, &traj_ref);
+    if (status == PRO_TK_NO_ERROR) status = ProCrvcollinstrReferenceAdd(traj_instr, traj_ref);
+    if (status == PRO_TK_NO_ERROR) status = ProCrvcollectionInstructionAdd(traj_collection, traj_instr);
+    if (status == PRO_TK_NO_ERROR) status = ProElementCollectionSet(frame_curve_collection, traj_collection);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_traj_select, NULL, frame_curve_collection);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_FRAME_SETUP, &frame_setup);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_comp, NULL, frame_setup);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FRM_NORMAL, PRO_FRAME_NORM_ORIGIN, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_setup, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FRM_ORIENT, PRO_FRAME_MIN, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_setup, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FRM_USER_X, PRO_FRAME_DEFAULT_START_X, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(frame_setup, NULL, elem);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_frame_comp", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = CodexElementInt(PRO_E_EXT_SURF_CUT_SOLID_TYPE, 917, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_REMOVE_MATERIAL, 916, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FEAT_FORM_IS_THIN, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_MATRLSIDE, 2, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementDouble(PRO_E_THICKNESS, 0.0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SWEEP_PROF_COMP, &profile_comp);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, profile_comp);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_SWP_SEC_TYPE, PRO_SWEEP_CONST_SECTION, &profile_sec_type);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(profile_comp, NULL, profile_sec_type);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SWEEP_SECTION, &profile_section);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(profile_comp, NULL, profile_section);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_STD_SEC_METHOD, PRO_SEC_SKETCH, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(profile_section, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_SWP_ATTR, &sweep_attr);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, sweep_attr);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_END_SRF_ATTR, 0, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(sweep_attr, NULL, elem);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_profile_setup", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProMdlToModelitem((ProMdl)solid, &model_item);
+    if (status == PRO_TK_NO_ERROR) status = ProSelectionAlloc(NULL, &model_item, &model_sel);
+    if (status == PRO_TK_NO_ERROR) status = ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts);
+    if (status == PRO_TK_NO_ERROR) opts[0] = PRO_FEAT_CR_INCOMPLETE_FEAT;
+    if (status == PRO_TK_NO_ERROR) status = ProFeatureWithoptionsCreate(model_sel, root, opts, PRO_REGEN_NO_FLAGS, &feature, &errors);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_create_incomplete", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProFeatureElemtreeExtract(&feature, NULL, PRO_FEAT_EXTRACT_NO_OPTS, &created_elemtree);
+    if (status == PRO_TK_NO_ERROR) status = ProElempathAlloc(&sketch_path);
+    if (status == PRO_TK_NO_ERROR)
+    {
+        sketch_path_items[0].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
+        sketch_path_items[0].path_item.elem_id = PRO_E_SWEEP_PROF_COMP;
+        sketch_path_items[1].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
+        sketch_path_items[1].path_item.elem_id = PRO_E_SWEEP_SECTION;
+        sketch_path_items[2].type = PRO_ELEM_PATH_ITEM_TYPE_ID;
+        sketch_path_items[2].path_item.elem_id = PRO_E_SKETCHER;
+        status = ProElempathDataSet(sketch_path, sketch_path_items, 3);
+    }
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementGet(created_elemtree, sketch_path, &sketch_element);
+    if (status == PRO_TK_NO_ERROR) status = ProElementSpecialvalueGet(sketch_element, NULL, (ProAppData *)&section);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_get_profile_section", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = CodexFindNamedProjectionPlaneSelection(solid, orient_plane_name, &proj_refs[0]);
+    if (status == PRO_TK_NO_ERROR) status = ProSectionEntityFromProjection(section, proj_refs[0], &projected_ref_ids[0]);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        CodexAppendText(stage_log, sizeof(stage_log), "; sweep_profile_proj0_skip");
+        status = PRO_TK_NO_ERROR;
+    }
+    {
+        ProError secondary_status = CodexProjectSecondaryReferencePlane(
+            solid,
+            section,
+            place_plane_name,
+            orient_plane_name,
+            &projected_ref_ids[1]);
+        if (secondary_status != PRO_TK_NO_ERROR)
+        {
+            CodexAppendText(stage_log, sizeof(stage_log), "; sweep_profile_proj1_skip");
+        }
+    }
+
+    for (entity_index = 0; entity_index < g_codex_helical_sweep_profile.profile_section.entity_count && status == PRO_TK_NO_ERROR; ++entity_index)
+    {
+        const CodexHelicalSweepEntity *entity = &g_codex_helical_sweep_profile.profile_section.entities[entity_index];
+        int entity_id = -1;
+        if (entity->kind == CODEX_HLSWP_ENTITY_LINE || entity->kind == CODEX_HLSWP_ENTITY_CENTERLINE)
+        {
+            Pro2dLinedef line;
+            memset(&line, 0, sizeof(line));
+            line.type = (entity->kind == CODEX_HLSWP_ENTITY_CENTERLINE) ? PRO_2D_CENTER_LINE : PRO_2D_LINE;
+            line.end1[0] = entity->x1;
+            line.end1[1] = entity->y1;
+            line.end2[0] = entity->x2;
+            line.end2[1] = entity->y2;
+            status = ProSectionEntityAdd(section, (Pro2dEntdef *)&line, &entity_id);
+            if (status == PRO_TK_NO_ERROR && entity->kind == CODEX_HLSWP_ENTITY_LINE && first_line_id < 0)
+            {
+                first_line_id = entity_id;
+                first_start_x = entity->x1;
+                first_start_y = entity->y1;
+                first_line_length = sqrt((entity->x2 - entity->x1) * (entity->x2 - entity->x1) +
+                                         (entity->y2 - entity->y1) * (entity->y2 - entity->y1));
+            }
+        }
+    }
+
+    if (status == PRO_TK_NO_ERROR)
+    {
+        status = CodexFinalizeHelicalProfileNativeSketchWithTrace(
+            "curve_sweep_profile",
+            section,
+            projected_ref_ids[0],
+            projected_ref_ids[1],
+            first_line_id,
+            first_start_x,
+            first_start_y,
+            first_line_length,
+            stage_log,
+            sizeof(stage_log));
+    }
+    if (status == PRO_TK_NO_ERROR) status = ProElementSpecialvalueSet(sketch_element, (ProAppData)section);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_define_profile", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProSelectionAsmcomppathGet(model_sel, &comp_path);
+    if (status == PRO_TK_NO_ERROR) status = ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&redefine_opts);
+    if (status == PRO_TK_NO_ERROR) redefine_opts[0] = PRO_FEAT_CR_DEFINE_MISS_ELEMS;
+    if (status == PRO_TK_NO_ERROR) status = ProFeatureWithoptionsRedefine(&comp_path, &feature, created_elemtree, redefine_opts, PRO_REGEN_NO_FLAGS, &errors);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "sweep_redefine_profile", status);
+    CodexCheckpointDebug(stage_log);
+
+cleanup:
+    if (out_errors != NULL && errors.error_number > 0)
+    {
+        out_errors->error_number = errors.error_number;
+        out_errors->error_list = NULL;
+    }
+    if (debug_log != NULL && debug_log_size > 0)
+    {
+        snprintf(debug_log, debug_log_size, "%s", stage_log[0] != '\0' ? stage_log : "; no debug generated");
+    }
+    if (redefine_opts != NULL) ProArrayFree((ProArray *)&redefine_opts);
+    if (opts != NULL) ProArrayFree((ProArray *)&opts);
+    if (sketch_path != NULL) ProElempathFree(&sketch_path);
+    if (created_elemtree != NULL) ProFeatureElemtreeFree(&feature, created_elemtree);
+    if (root != NULL) ProElementFree(&root);
+    if (traj_sel != NULL) ProSelectionFree(&traj_sel);
+    if (model_sel != NULL) ProSelectionFree(&model_sel);
+    if (place_plane_sel != NULL) ProSelectionFree(&place_plane_sel);
+    if (orient_plane_sel != NULL) ProSelectionFree(&orient_plane_sel);
+    if (proj_refs[0] != NULL) ProSelectionFree(&proj_refs[0]);
     return status;
 }
 
@@ -5724,6 +6388,50 @@ static ProError CodexFindAxisSelectionFromFeatureId(
     return (status == PRO_TK_NO_ERROR) ? PRO_TK_E_NOT_FOUND : status;
 }
 
+static ProError CodexFindCurveSelectionFromFeatureId(
+    ProSolid solid,
+    int feature_id,
+    ProSelection *curve_sel_out)
+{
+    ProError status = PRO_TK_NO_ERROR;
+    ProModelitem model_item;
+    CodexFeatureSurfaceVisitContext visit_context;
+
+    if (solid == NULL || feature_id < 0 || curve_sel_out == NULL)
+    {
+        return PRO_TK_BAD_INPUTS;
+    }
+
+    *curve_sel_out = NULL;
+    memset(&model_item, 0, sizeof(model_item));
+    memset(&visit_context, 0, sizeof(visit_context));
+
+    status = ProModelitemInit((ProMdl)solid, feature_id, PRO_FEATURE, &model_item);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    status = ProFeatureGeomitemVisit(
+        (ProFeature *)&model_item,
+        PRO_CURVE,
+        CodexVisitFirstFeatureSurface,
+        NULL,
+        (ProAppData)&visit_context);
+    if (status == PRO_TK_NO_ERROR && visit_context.selection != NULL)
+    {
+        *curve_sel_out = visit_context.selection;
+        visit_context.selection = NULL;
+        return PRO_TK_NO_ERROR;
+    }
+
+    if (visit_context.selection != NULL)
+    {
+        ProSelectionFree(&visit_context.selection);
+    }
+    return (status == PRO_TK_NO_ERROR) ? PRO_TK_E_NOT_FOUND : status;
+}
+
 static ProError CodexCreateDatumAxisFromNamedPlanes(
     ProSolid solid,
     const wchar_t *plane1_name,
@@ -5817,6 +6525,7 @@ static ProError CodexCreateDatumAxisFromNamedPlanes(
 
     snprintf(line, sizeof(line), "helical_new_axis=feature_id:%d;planes:RIGHT+FRONT", feature.id);
     CodexAppendDebugFile(line);
+    g_codex_last_helical_axis_feature_id = feature.id;
     *feature_id_out = feature.id;
     return PRO_TK_NO_ERROR;
 
@@ -11314,6 +12023,17 @@ static ProError CodexCreateSectionBuilderSketchOnlyFeatureOnNamedPlanes(
             CodexAppendStageStatus(stage_log, sizeof(stage_log), "disable_section_intent_manager_mode", status);
             CodexCheckpointDebug(stage_log);
             if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+            intent_manager_is_used = PRO_B_TRUE;
+            im_status = ProSectionIntentManagerModeGet(section, &intent_manager_is_used);
+            CodexAppendStageStatus(stage_log, sizeof(stage_log), "recheck_section_intent_manager_mode", im_status);
+            CodexCheckpointDebug(stage_log);
+            snprintf(
+                im_line,
+                sizeof(im_line),
+                "section_intent_manager_mode_after_disable=%s",
+                (im_status == PRO_TK_NO_ERROR && intent_manager_is_used == PRO_B_TRUE) ? "ON" : "OFF");
+            CodexAppendDebugFile(im_line);
         }
 
         status = ProSectionEpsilonSet(section, 1.0e-9);
@@ -11322,7 +12042,9 @@ static ProError CodexCreateSectionBuilderSketchOnlyFeatureOnNamedPlanes(
         if (status != PRO_TK_NO_ERROR) goto cleanup;
     }
 
-    if (section_builder == CodexBuildHelicalPathSectionFromSplitJson || section_builder == CodexBuildHelicalPathSection)
+    if (section_builder == CodexBuildHelicalPathSectionFromSplitJson ||
+        section_builder == CodexBuildHelicalPathSection ||
+        section_builder == CodexBuildHelicalProfileSectionFromSplitJson)
     {
         status = CodexFindNamedProjectionPlaneSelection(solid, orient_plane_name, &proj_refs[0]);
         CodexAppendStageStatus(stage_log, sizeof(stage_log), "prepare_helical_proj_ref0", status);
@@ -11397,6 +12119,11 @@ static ProError CodexCreateSectionBuilderSketchOnlyFeatureOnNamedPlanes(
                 CodexAppendDebugFile(anchor_line);
             }
         }
+        else if (section_builder == CodexBuildHelicalProfileSectionFromSplitJson)
+        {
+            CodexSetClosedProfileProjectionContext(1, projected_ref_ids[0], projected_ref_ids[1]);
+            CodexAppendDebugFile("helical_profile_projection_mode=enabled_runtime_refs_only");
+        }
         else if ((source_has_x && runtime_has_x) || (source_has_y && runtime_has_y))
         {
             double dx = (source_has_x && runtime_has_x) ? (runtime_anchor_x - source_anchor_x) : 0.0;
@@ -11450,8 +12177,21 @@ static ProError CodexCreateSectionBuilderSketchOnlyFeatureOnNamedPlanes(
         *out_sketch_feature = sketch_feature;
     }
 
+    if (mode_tag != NULL)
+    {
+        if (strcmp(mode_tag, "helical_path_seed_sketch") == 0)
+        {
+            g_codex_last_helical_path_feature_id = sketch_feature.id;
+        }
+        else if (strcmp(mode_tag, "helical_profile_seed_sketch") == 0)
+        {
+            g_codex_last_helical_profile_feature_id = sketch_feature.id;
+        }
+    }
+
 cleanup:
     CodexSetOpenPathProjectionContext(0, -1, -1, 0.0, 0.0);
+    CodexSetClosedProfileProjectionContext(0, -1, -1);
     if (out_errors != NULL && errors.error_number > 0)
     {
         out_errors->error_number = errors.error_number;
@@ -11898,7 +12638,7 @@ static ProError CodexCreateHelicalSeedSketchesFromJsonFiles(
                     place_plane_name,
                     place_plane_name,
                     orient_plane_name,
-                    CodexBuildProfileJsonSection,
+                    CodexBuildHelicalProfileSectionFromSplitJson,
                     profile_feature_name,
                     "helical_profile_seed_sketch",
                     &profile_sketch,
