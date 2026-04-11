@@ -3,6 +3,375 @@
 static int g_codex_last_helical_axis_feature_id = -1;
 static int g_codex_last_helical_path_feature_id = -1;
 static int g_codex_last_helical_profile_feature_id = -1;
+static int g_codex_last_equation_curve_feature_id = -1;
+
+static void CodexFormatFixed4Text(double value, char *buffer, size_t buffer_size)
+{
+    long long scaled = 0;
+    long long whole = 0;
+    long long frac = 0;
+    int negative = 0;
+
+    if (buffer == NULL || buffer_size == 0)
+    {
+        return;
+    }
+
+    scaled = (long long)((value >= 0.0 ? value : -value) * 10000.0 + 0.5);
+    whole = scaled / 10000;
+    frac = scaled % 10000;
+    negative = (value < 0.0) ? 1 : 0;
+
+    if (negative)
+    {
+        _snprintf_s(buffer, buffer_size, _TRUNCATE, "-%lld.%04lld", whole, frac);
+    }
+    else
+    {
+        _snprintf_s(buffer, buffer_size, _TRUNCATE, "%lld.%04lld", whole, frac);
+    }
+}
+
+static ProError CodexWriteEquationCurveXmlTemplate(
+    ProSolid solid,
+    ProSelection csys_sel,
+    const wchar_t *feature_name,
+    int csys_type,
+    double param_min,
+    double param_max,
+    const char *equation_utf8,
+    ProPath xml_path_out,
+    char *debug_log,
+    size_t debug_log_size)
+{
+    ProError status = PRO_TK_NO_ERROR;
+    ProModelitem csys_item;
+    ProName model_name_w;
+    char model_name[PRO_NAME_SIZE] = "";
+    char feature_name_text[PRO_NAME_SIZE] = "";
+    char xml_path_utf8[PRO_PATH_SIZE] = "D:\\PTC\\CodexToolkitBridge\\queue\\equation_curve_runtime.xml";
+    FILE *xml_file = NULL;
+
+    if (solid == NULL || csys_sel == NULL || feature_name == NULL || equation_utf8 == NULL || xml_path_out == NULL)
+    {
+        return PRO_TK_BAD_INPUTS;
+    }
+
+    memset(&csys_item, 0, sizeof(csys_item));
+    memset(model_name_w, 0, sizeof(model_name_w));
+
+    status = ProSelectionModelitemGet(csys_sel, &csys_item);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    status = ProMdlNameGet((ProMdl)solid, model_name_w);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    ProWstringToString(model_name, model_name_w);
+    ProWstringToString(feature_name_text, (wchar_t *)feature_name);
+
+    xml_file = fopen(xml_path_utf8, "wb");
+    if (xml_file == NULL)
+    {
+        return PRO_TK_CANT_OPEN;
+    }
+
+    fprintf(xml_file,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n"
+        "<PRO_E_FEATURE_TREE  AppName=\"Pro/ENGINEER\" AppVersion=\"10.0\"\n"
+        "\t xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n"
+        "\t xsi:noNamespaceSchemaLocation=\"ProTKFeature.xsd\" type=\"compound\">\n"
+        "  <PRO_E_FEATURE_TYPE type=\"int\">PRO_FEAT_CURVE</PRO_E_FEATURE_TYPE>\n"
+        "  <PRO_E_CURVE_TYPE type=\"int\">27</PRO_E_CURVE_TYPE>\n"
+        "  <PRO_E_STD_FEATURE_NAME type=\"wstring\">%s</PRO_E_STD_FEATURE_NAME>\n"
+        "  <PRO_E_CRV_FR_EQ_REF_CSYS type=\"selection\">\n"
+        "    <PRO_XML_REFERENCE type=\"reference\">\n"
+        "      <PRO_XML_REFERENCE_OWNER type=\"owner\">%s.prt</PRO_XML_REFERENCE_OWNER>\n"
+        "      <PRO_XML_REFERENCE_ID type=\"id\">%d</PRO_XML_REFERENCE_ID>\n"
+        "      <PRO_XML_REFERENCE_TYPE type=\"protype\">PRO_CSYS</PRO_XML_REFERENCE_TYPE>\n"
+        "    </PRO_XML_REFERENCE>\n"
+        "  </PRO_E_CRV_FR_EQ_REF_CSYS>\n"
+        "  <PRO_E_CRV_FR_EQ_CSYS_TYPE type=\"int\">%d</PRO_E_CRV_FR_EQ_CSYS_TYPE>\n"
+        "  <PRO_E_CRV_FR_EQ_PARAM_MIN type=\"double\">%.6f</PRO_E_CRV_FR_EQ_PARAM_MIN>\n"
+        "  <PRO_E_CRV_FR_EQ_PARAM_MAX type=\"double\">%.6f</PRO_E_CRV_FR_EQ_PARAM_MAX>\n"
+        "  <PRO_E_CRV_ENTER_EQUATION type=\"wstring\">%s</PRO_E_CRV_ENTER_EQUATION>\n"
+        "</PRO_E_FEATURE_TREE>\n",
+        feature_name_text,
+        model_name,
+        csys_item.id,
+        csys_type,
+        param_min,
+        param_max,
+        equation_utf8);
+
+    fclose(xml_file);
+    xml_file = NULL;
+
+    ProStringToWstring(xml_path_out, xml_path_utf8);
+    if (debug_log != NULL && debug_log_size > 0)
+    {
+        _snprintf_s(debug_log, debug_log_size, _TRUNCATE, "; equation_curve_xml_owner=%s.prt; equation_curve_xml_csys_id=%d",
+            model_name, csys_item.id);
+    }
+    return PRO_TK_NO_ERROR;
+}
+
+static ProError CodexCreateEquationCurveFeature(
+    ProSolid solid,
+    const char *feature_name_utf8,
+    const char *csys_name_utf8,
+    int csys_type,
+    double param_min,
+    double param_max,
+    const char *equation_utf8,
+    ProErrorlist *out_errors,
+    char *debug_log,
+    size_t debug_log_size)
+{
+    ProError status = PRO_TK_NO_ERROR;
+    ProErrorlist errors;
+    ProFeature feature;
+    ProModelitem model_item;
+    ProSelection model_sel = NULL;
+    ProSelection csys_sel = NULL;
+    ProElement root = NULL;
+    ProElement elem = NULL;
+    ProElement xml_root = NULL;
+    wchar_t feature_name[PRO_NAME_SIZE];
+    wchar_t csys_name[PRO_NAME_SIZE];
+    wchar_t equation_w[1024];
+    wchar_t debug_tree_path[512];
+    wchar_t xml_tree_path[PRO_PATH_SIZE];
+    char stage_log[2048] = "";
+    char xml_log[256] = "";
+    ProXMLErrorlist *xml_errors = NULL;
+
+    memset(&errors, 0, sizeof(errors));
+    memset(&feature, 0, sizeof(feature));
+    memset(&model_item, 0, sizeof(model_item));
+    if (out_errors != NULL) memset(out_errors, 0, sizeof(*out_errors));
+
+    ProStringToWstring(feature_name, CodexActionHasValue(feature_name_utf8) ? feature_name_utf8 : "CODEX_EQ_CURVE");
+    ProStringToWstring(csys_name, CodexActionHasValue(csys_name_utf8) ? csys_name_utf8 : "PRT_CSYS_DEF");
+    ProStringToWstring(equation_w, equation_utf8 != NULL ? equation_utf8 : "");
+
+    CodexAppendDebugFile("mode=create_equation_curve_feature");
+
+    if (equation_utf8 == NULL || equation_utf8[0] == '\0')
+    {
+        status = PRO_TK_BAD_INPUTS;
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_missing_equation", status);
+        goto cleanup;
+    }
+
+    status = CodexFindCsysSelectionFromFeatureId(solid, 4, &csys_sel);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_find_origin_feature4_csys", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        status = CodexFindNamedCsysSelection(solid, csys_name, &csys_sel);
+    }
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_find_csys", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProElementAlloc(PRO_E_FEATURE_TREE, &root);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_FEATURE_TYPE, PRO_FEAT_CURVE, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_CURVE_TYPE, PRO_CURVE_TYPE_FROM_EQUATION, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_STD_FEATURE_NAME, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementWstringSet(elem, feature_name);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementSelection(PRO_E_CRV_FR_EQ_REF_CSYS, csys_sel, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementInt(PRO_E_CRV_FR_EQ_CSYS_TYPE, csys_type, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementDouble(PRO_E_CRV_FR_EQ_PARAM_MIN, param_min, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = CodexElementDouble(PRO_E_CRV_FR_EQ_PARAM_MAX, param_max, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementAlloc(PRO_E_CRV_ENTER_EQUATION, &elem);
+    if (status == PRO_TK_NO_ERROR) status = ProElementWstringSet(elem, equation_w);
+    if (status == PRO_TK_NO_ERROR) status = ProElemtreeElementAdd(root, NULL, elem);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_build_tree", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    ProStringToWstring(debug_tree_path, L"D:/PTC/CodexToolkitBridge/queue/equation_curve_attempt_tree.xml");
+    status = ProElemtreeWrite(root, PRO_ELEMTREE_XML, debug_tree_path);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_write_attempt_tree", status);
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR) goto cleanup;
+
+    status = ProMdlToModelitem((ProMdl)solid, &model_item);
+    if (status == PRO_TK_NO_ERROR) status = ProSelectionAlloc(NULL, &model_item, &model_sel);
+    if (status == PRO_TK_NO_ERROR) status = ProFeatureCreate(model_sel, root, NULL, 0, &feature, &errors);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_create_feature", status);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        CodexAppendFeatureErrors(stage_log, sizeof(stage_log), &errors);
+    }
+    CodexCheckpointDebug(stage_log);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        status = CodexWriteEquationCurveXmlTemplate(
+            solid,
+            csys_sel,
+            feature_name,
+            csys_type,
+            param_min,
+            param_max,
+            equation_utf8,
+            xml_tree_path,
+            xml_log,
+            sizeof(xml_log));
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_write_xml_template", status);
+        CodexAppendText(stage_log, sizeof(stage_log), xml_log);
+        CodexCheckpointDebug(stage_log);
+        if (status == PRO_TK_NO_ERROR)
+        {
+            status = ProElemtreeFromXMLCreate(xml_tree_path, &xml_root, &xml_errors);
+            CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_xml_read_tree", status);
+            if (status != PRO_TK_NO_ERROR && xml_errors != NULL)
+            {
+                char xml_error_line[256];
+                _snprintf_s(xml_error_line, sizeof(xml_error_line), _TRUNCATE,
+                    "; xml_error_line=%d; xml_error_col=%d",
+                    xml_errors[0].line_number,
+                    xml_errors[0].column_number);
+                CodexAppendText(stage_log, sizeof(stage_log), xml_error_line);
+            }
+            CodexCheckpointDebug(stage_log);
+        }
+        if (status == PRO_TK_NO_ERROR)
+        {
+            memset(&errors, 0, sizeof(errors));
+            status = ProFeatureCreate(model_sel, xml_root, NULL, 0, &feature, &errors);
+            CodexAppendStageStatus(stage_log, sizeof(stage_log), "equation_curve_create_feature_from_xml", status);
+            if (status != PRO_TK_NO_ERROR)
+            {
+                CodexAppendFeatureErrors(stage_log, sizeof(stage_log), &errors);
+            }
+            CodexCheckpointDebug(stage_log);
+            if (status == PRO_TK_NO_ERROR)
+            {
+                root = NULL;
+            }
+        }
+    }
+    if (status == PRO_TK_NO_ERROR)
+    {
+        g_codex_last_equation_curve_feature_id = feature.id;
+        CodexAppendText(stage_log, sizeof(stage_log), "; equation_curve_feature_created");
+        CodexCheckpointDebug(stage_log);
+    }
+
+cleanup:
+    CodexAppendDebugFile("equation_curve_cleanup_begin");
+    if (out_errors != NULL && errors.error_number > 0)
+    {
+        out_errors->error_number = errors.error_number;
+        out_errors->error_list = NULL;
+    }
+    if (debug_log != NULL && debug_log_size > 0)
+    {
+        snprintf(debug_log, debug_log_size, "%s", stage_log[0] != '\0' ? stage_log : "; no debug generated");
+    }
+    if (xml_errors != NULL)
+    {
+        CodexAppendDebugFile("equation_curve_cleanup_xml_errors_begin");
+        ProXmlerrorlistProarrayFree(&xml_errors);
+        CodexAppendDebugFile("equation_curve_cleanup_xml_errors_done");
+    }
+    if (xml_root != NULL)
+    {
+        CodexAppendDebugFile("equation_curve_cleanup_xml_root_begin");
+        ProElementFree(&xml_root);
+        CodexAppendDebugFile("equation_curve_cleanup_xml_root_done");
+    }
+    if (root != NULL)
+    {
+        CodexAppendDebugFile("equation_curve_cleanup_root_begin");
+        ProElementFree(&root);
+        CodexAppendDebugFile("equation_curve_cleanup_root_done");
+    }
+    if (csys_sel != NULL)
+    {
+        CodexAppendDebugFile("equation_curve_cleanup_csys_sel_begin");
+        ProSelectionFree(&csys_sel);
+        CodexAppendDebugFile("equation_curve_cleanup_csys_sel_done");
+    }
+    if (model_sel != NULL)
+    {
+        CodexAppendDebugFile("equation_curve_cleanup_model_sel_begin");
+        ProSelectionFree(&model_sel);
+        CodexAppendDebugFile("equation_curve_cleanup_model_sel_done");
+    }
+    CodexAppendDebugFile("equation_curve_cleanup_end");
+    return status;
+}
+
+static ProError CodexCreateHelixEquationCurve(
+    ProSolid solid,
+    const char *feature_name_utf8,
+    const char *csys_name_utf8,
+    double radius,
+    double length_value,
+    double pitch,
+    double param_min,
+    double param_max,
+    ProErrorlist *out_errors,
+    char *debug_log,
+    size_t debug_log_size)
+{
+    char radius_text[64];
+    char length_text[64];
+    char pitch_text[64];
+    char equation_buffer[512];
+    const char *equation = equation_buffer;
+    char equation_debug[1200];
+
+    CodexFormatFixed4Text(radius, radius_text, sizeof(radius_text));
+    CodexFormatFixed4Text(length_value, length_text, sizeof(length_text));
+    CodexFormatFixed4Text(pitch, pitch_text, sizeof(pitch_text));
+
+    _snprintf_s(
+        equation_buffer,
+        sizeof(equation_buffer),
+        _TRUNCATE,
+        "x=%s*cos((%s/%s)*t*360)\n"
+        "y=%s*sin((%s/%s)*t*360)\n"
+        "z=%s*t",
+        radius_text,
+        length_text,
+        pitch_text,
+        radius_text,
+        length_text,
+        pitch_text,
+        length_text);
+
+    snprintf(equation_debug, sizeof(equation_debug), "equation_curve_text=%s", equation);
+    CodexAppendDebugFile(equation_debug);
+    CodexAppendDebugFile("equation_curve_csys_type=cartesian");
+
+    return CodexCreateEquationCurveFeature(
+        solid,
+        feature_name_utf8,
+        csys_name_utf8,
+        PRO_CRV_FR_EQ_CSYS_TYPE_CARTESIAN,
+        param_min,
+        param_max,
+        equation,
+        out_errors,
+        debug_log,
+        debug_log_size);
+}
 
 static ProError CodexAddEmptySketchSelectSkeleton(ProElement parent_section)
 {
@@ -1351,6 +1720,7 @@ cleanup:
     return status;
 }
 
+#if 0
 static ProError CodexCreateHelicalSweepCutFromLoadedJson(
     ProSolid solid,
     ProErrorlist *out_errors,
@@ -2553,6 +2923,9 @@ cleanup:
     if (proj_refs[0] != NULL) ProSelectionFree(&proj_refs[0]);
     return status;
 }
+
+#endif
+#include "codex_sweep_ops.inc"
 
 static ProError CodexPopulateCircleSection(ProSection section, double diameter, double unused_value)
 {
@@ -6421,6 +6794,50 @@ static ProError CodexFindCurveSelectionFromFeatureId(
     if (status == PRO_TK_NO_ERROR && visit_context.selection != NULL)
     {
         *curve_sel_out = visit_context.selection;
+        visit_context.selection = NULL;
+        return PRO_TK_NO_ERROR;
+    }
+
+    if (visit_context.selection != NULL)
+    {
+        ProSelectionFree(&visit_context.selection);
+    }
+    return (status == PRO_TK_NO_ERROR) ? PRO_TK_E_NOT_FOUND : status;
+}
+
+static ProError CodexFindCsysSelectionFromFeatureId(
+    ProSolid solid,
+    int feature_id,
+    ProSelection *csys_sel_out)
+{
+    ProError status = PRO_TK_NO_ERROR;
+    ProModelitem model_item;
+    CodexFeatureSurfaceVisitContext visit_context;
+
+    if (solid == NULL || feature_id < 0 || csys_sel_out == NULL)
+    {
+        return PRO_TK_BAD_INPUTS;
+    }
+
+    *csys_sel_out = NULL;
+    memset(&model_item, 0, sizeof(model_item));
+    memset(&visit_context, 0, sizeof(visit_context));
+
+    status = ProModelitemInit((ProMdl)solid, feature_id, PRO_FEATURE, &model_item);
+    if (status != PRO_TK_NO_ERROR)
+    {
+        return status;
+    }
+
+    status = ProFeatureGeomitemVisit(
+        (ProFeature *)&model_item,
+        PRO_CSYS,
+        CodexVisitFirstFeatureSurface,
+        NULL,
+        (ProAppData)&visit_context);
+    if (status == PRO_TK_NO_ERROR && visit_context.selection != NULL)
+    {
+        *csys_sel_out = visit_context.selection;
         visit_context.selection = NULL;
         return PRO_TK_NO_ERROR;
     }

@@ -6,6 +6,7 @@ This folder exposes a small MCP server on top of the existing `CodexToolkitBridg
 
 - `create_plane_offset_datum_plane`
 - `create_origin_datum_plane`
+- `create_equation_curve`
 - `create_plane_sketch_extrude`
 - `create_plane_sketch_extrude_cut_json`
 - `create_primary_round`
@@ -68,6 +69,7 @@ Then use:
 - `GET http://127.0.0.1:39123/tools`
 - `POST http://127.0.0.1:39123/tools/create_plane_offset_datum_plane`
 - `POST http://127.0.0.1:39123/tools/create_origin_datum_plane`
+- `POST http://127.0.0.1:39123/tools/create_equation_curve`
 - `POST http://127.0.0.1:39123/tools/create_plane_sketch_extrude`
 - `POST http://127.0.0.1:39123/tools/create_plane_sketch_extrude_cut_json`
 - `POST http://127.0.0.1:39123/tools/create_primary_round`
@@ -81,6 +83,15 @@ Example:
 Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:39123/tools/create_plane_offset_datum_plane" `
   -ContentType "application/json" `
   -Body '{"reference":"FRONT","offset":6.0}'
+```
+
+Equation curve:
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri "http://127.0.0.1:39123/tools/create_equation_curve" `
+  -ContentType "application/json" `
+  -Body '{"name":"helix_spine","radius":0.7,"length":4.5,"pitch":0.3,"param_min":0.0,"param_max":1.0}'
 ```
 
 The HTTP shell still writes the canonical queue action into:

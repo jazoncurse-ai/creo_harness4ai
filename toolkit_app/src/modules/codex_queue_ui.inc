@@ -258,6 +258,13 @@ typedef struct CodexQueuedActions
     char helical_sweep_json_file[PRO_PATH_SIZE];
     char helical_seed_path_json_file[PRO_PATH_SIZE];
     char helical_seed_profile_json_file[PRO_PATH_SIZE];
+    char equation_curve_name[128];
+    char equation_curve_csys[64];
+    char equation_curve_radius[64];
+    char equation_curve_length[64];
+    char equation_curve_pitch[64];
+    char equation_curve_param_min[64];
+    char equation_curve_param_max[64];
     char independent_section_json_file[PRO_PATH_SIZE];
     char independent_section_name[PRO_NAME_SIZE];
     int cut_action_count;
@@ -352,6 +359,7 @@ static const CodexCapabilitySpec CODEX_CAPABILITY_SPECS[] =
     {"analyze_helical_sweep_detail", "helical_sweep_detail_analysis", "ready", "ProFeatureNumSectionsGet/ProFeatureSectionCopy/ProFeatureElemtreeWrite specialized helical rebuild detail dump"},
     {"test_helical_sweep_minimal_json", "helical_sweep_minimal_experiment", "ready", "Official ProSweep.h minimal incomplete sweep create experiment"},
     {"create_helical_seed_sketches_json", "helical_seed_sketches", "ready", "Current-model open-path sketch feature creation using projected references + line-length dim + autodim + regenerate"},
+    {"create_equation_curve", "equation_curve", "ready", "ProDtmCrv curve-from-equation feature tree using reference csys + parameter equations"},
     {"create_independent_open_section_json", "independent_section_json_file", "ready", "UgSectModelCreate standalone 2D open section model (.sec) from JSON"},
     {"create_datum_plane", "datum_plane", "ready", "UgDatumCreate/TestDtmPln named planar reference offset plane"},
     {"create_origin_datum_plane", "origin_datum_plane", "ready", "TestDtmPln default csys-offset datum plane"},
@@ -744,6 +752,16 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
         CodexExtractActionValue(line, "path_json_file=", actions->helical_seed_path_json_file, sizeof(actions->helical_seed_path_json_file));
         CodexExtractActionValue(line, "profile_json_file=", actions->helical_seed_profile_json_file, sizeof(actions->helical_seed_profile_json_file));
     }
+    else if (strcmp(action, "create_equation_curve") == 0)
+    {
+        CodexExtractActionValue(line, "name=", actions->equation_curve_name, sizeof(actions->equation_curve_name));
+        CodexExtractActionValue(line, "csys=", actions->equation_curve_csys, sizeof(actions->equation_curve_csys));
+        CodexExtractActionValue(line, "radius=", actions->equation_curve_radius, sizeof(actions->equation_curve_radius));
+        CodexExtractActionValue(line, "length=", actions->equation_curve_length, sizeof(actions->equation_curve_length));
+        CodexExtractActionValue(line, "pitch=", actions->equation_curve_pitch, sizeof(actions->equation_curve_pitch));
+        CodexExtractActionValue(line, "param_min=", actions->equation_curve_param_min, sizeof(actions->equation_curve_param_min));
+        CodexExtractActionValue(line, "param_max=", actions->equation_curve_param_max, sizeof(actions->equation_curve_param_max));
+    }
     else if (strcmp(action, "create_independent_open_section_json") == 0)
     {
         CodexExtractActionValue(line, "json_file=", actions->independent_section_json_file, sizeof(actions->independent_section_json_file));
@@ -962,6 +980,7 @@ static int CodexIsSequentialPackagedAction(const char *action)
         strcmp(action, "analyze_helical_sweep_detail") == 0 ||
         strcmp(action, "test_helical_sweep_minimal_json") == 0 ||
         strcmp(action, "create_helical_seed_sketches_json") == 0 ||
+        strcmp(action, "create_equation_curve") == 0 ||
         strcmp(action, "create_independent_open_section_json") == 0;
 }
 
@@ -1585,6 +1604,55 @@ static ProError CodexExecuteSequentialPackagedAction(
                 sweep_debug);
         }
         return sweep_status;
+    }
+
+    if (CodexActionHasValue(actions->equation_curve_radius) ||
+        CodexActionHasValue(actions->equation_curve_length) ||
+        CodexActionHasValue(actions->equation_curve_pitch))
+    {
+        ProError curve_status = PRO_TK_NO_ERROR;
+        ProErrorlist curve_errors;
+        char curve_debug[768] = "";
+        double radius_value = CodexActionHasValue(actions->equation_curve_radius) ? CodexActionToDouble(actions->equation_curve_radius) : 0.7;
+        double length_value = CodexActionHasValue(actions->equation_curve_length) ? CodexActionToDouble(actions->equation_curve_length) : 5.1;
+        double pitch_value = CodexActionHasValue(actions->equation_curve_pitch) ? CodexActionToDouble(actions->equation_curve_pitch) : 0.3;
+        double param_min_value = CodexActionHasValue(actions->equation_curve_param_min) ? CodexActionToDouble(actions->equation_curve_param_min) : 0.0;
+        double param_max_value = CodexActionHasValue(actions->equation_curve_param_max) ? CodexActionToDouble(actions->equation_curve_param_max) : 1.0;
+
+        memset(&curve_errors, 0, sizeof(curve_errors));
+        CodexAppendDebugFile("stage=before_equation_curve_create");
+        curve_status = CodexCreateHelixEquationCurve(
+            solid,
+            actions->equation_curve_name,
+            actions->equation_curve_csys,
+            radius_value,
+            length_value,
+            pitch_value,
+            param_min_value,
+            param_max_value,
+            &curve_errors,
+            curve_debug,
+            sizeof(curve_debug));
+        CodexAppendDebugFile("stage=after_equation_curve_create");
+        if (curve_status == PRO_TK_NO_ERROR)
+        {
+            char fragment[320];
+            snprintf(
+                fragment,
+                sizeof(fragment),
+                "; equation curve succeeded name=%s csys=%s R=%.3f L=%.3f p=%.3f",
+                CodexActionHasValue(actions->equation_curve_name) ? actions->equation_curve_name : "CODEX_EQ_CURVE",
+                CodexActionHasValue(actions->equation_curve_csys) ? actions->equation_curve_csys : "CS0",
+                radius_value,
+                length_value,
+                pitch_value);
+            CodexAppendText(summary, summary_size, fragment);
+        }
+        else
+        {
+            CodexAppendFeatureFailureSummary(summary, summary_size, "equation curve", curve_status, &curve_errors, curve_debug);
+        }
+        return curve_status;
     }
 
     if (CodexActionHasValue(actions->independent_section_json_file))
@@ -3425,6 +3493,53 @@ static int CodexExecutePendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value
         else
         {
             CodexAppendFeatureFailureSummary(summary, sizeof(summary), "block feature", block_status, &block_errors, block_debug);
+        }
+    }
+    else if (CodexActionHasValue(actions.equation_curve_radius) ||
+             CodexActionHasValue(actions.equation_curve_length) ||
+             CodexActionHasValue(actions.equation_curve_pitch))
+    {
+        ProError curve_status = PRO_TK_NO_ERROR;
+        ProErrorlist curve_errors;
+        char curve_debug[768] = "";
+        double radius_value = CodexActionHasValue(actions.equation_curve_radius) ? CodexActionToDouble(actions.equation_curve_radius) : 0.7;
+        double length_value = CodexActionHasValue(actions.equation_curve_length) ? CodexActionToDouble(actions.equation_curve_length) : 5.1;
+        double pitch_value = CodexActionHasValue(actions.equation_curve_pitch) ? CodexActionToDouble(actions.equation_curve_pitch) : 0.3;
+        double param_min_value = CodexActionHasValue(actions.equation_curve_param_min) ? CodexActionToDouble(actions.equation_curve_param_min) : 0.0;
+        double param_max_value = CodexActionHasValue(actions.equation_curve_param_max) ? CodexActionToDouble(actions.equation_curve_param_max) : 1.0;
+
+        memset(&curve_errors, 0, sizeof(curve_errors));
+        CodexAppendDebugFile("stage=before_equation_curve_create");
+        curve_status = CodexCreateHelixEquationCurve(
+            solid,
+            actions.equation_curve_name,
+            actions.equation_curve_csys,
+            radius_value,
+            length_value,
+            pitch_value,
+            param_min_value,
+            param_max_value,
+            &curve_errors,
+            curve_debug,
+            sizeof(curve_debug));
+        CodexAppendDebugFile("stage=after_equation_curve_create");
+        if (curve_status == PRO_TK_NO_ERROR)
+        {
+            char fragment[320];
+            snprintf(
+                fragment,
+                sizeof(fragment),
+                "; equation curve created name=%s csys=%s R=%.3f L=%.3f p=%.3f",
+                CodexActionHasValue(actions.equation_curve_name) ? actions.equation_curve_name : "CODEX_EQ_CURVE",
+                CodexActionHasValue(actions.equation_curve_csys) ? actions.equation_curve_csys : "CS0",
+                radius_value,
+                length_value,
+                pitch_value);
+            CodexAppendText(summary, sizeof(summary), fragment);
+        }
+        else
+        {
+            CodexAppendFeatureFailureSummary(summary, sizeof(summary), "equation curve", curve_status, &curve_errors, curve_debug);
         }
     }
     else if (CodexActionHasValue(actions.hole_diameter))

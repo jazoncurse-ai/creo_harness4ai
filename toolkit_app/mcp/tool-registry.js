@@ -83,6 +83,35 @@ function getCoreCreoToolDefinitions() {
           `Queued origin/csys datum plane on ${axis} with offset ${Number(offset).toFixed(3)}`
         )
     },
+    create_equation_curve: {
+      title: "Create Equation Curve",
+      description:
+        "Queue a Creo TOOLKIT action that creates a datum curve from a parameter equation. Official basis: ProDtmCrv.h, ProElement.h.",
+      inputSchema: z.object({
+        name: z.string().min(1).optional().describe("Feature name for the datum curve."),
+        csys: z.string().min(1).optional().describe("Reference coordinate system name. Defaults to PRT_CSYS_DEF."),
+        radius: z.number().describe("Helix radius R."),
+        length: z.number().describe("Axial length L."),
+        pitch: z.number().describe("Pitch p."),
+        param_min: z.number().optional().describe("Parameter minimum. Defaults to 0.0."),
+        param_max: z.number().optional().describe("Parameter maximum. Defaults to 1.0.")
+      }),
+      run: ({ name, csys, radius, length, pitch, param_min, param_max }) =>
+        queueSingleAction(
+          "create_equation_curve",
+          "create_equation_curve",
+          {
+            ...(name ? { name } : {}),
+            ...(csys ? { csys } : {}),
+            radius: Number(radius).toFixed(3),
+            length: Number(length).toFixed(3),
+            pitch: Number(pitch).toFixed(3),
+            param_min: Number(param_min ?? 0).toFixed(3),
+            param_max: Number(param_max ?? 1).toFixed(3)
+          },
+          `Queued equation curve${name ? ` ${name}` : ""} with R=${Number(radius).toFixed(3)} L=${Number(length).toFixed(3)} p=${Number(pitch).toFixed(3)}`
+        )
+    },
     create_plane_sketch_extrude: {
       title: "Create Plane Sketch Extrude",
       description:

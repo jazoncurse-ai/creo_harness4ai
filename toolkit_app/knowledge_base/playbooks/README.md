@@ -23,6 +23,9 @@ Only keep procedures that have been run successfully in Creo and confirmed with 
 - `2026-04-08_creo_toolkit_round_interface_packaging.md`
 - `2026-04-08_creo_toolkit_revolve_cut_json_interface.md`
 - `2026-04-09_creo_toolkit_open_path_sketch_interface.md`
+- `2026-04-10_creo_toolkit_section_sketch_research_summary.md`
+- `2026-04-11_creo_toolkit_equation_curve_creation_debug_summary.md`
+- `2026-04-11_creo_toolkit_equation_curve_interface.md`
 
 ## Project Rules
 

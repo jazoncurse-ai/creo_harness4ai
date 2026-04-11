@@ -47,6 +47,7 @@ Recommended queue order:
 | `bracket_family` (ribs=1/2/3) | 加筋支架, strengthening ribs | `action=create_bracket;...;ribs=1/2/3` | `CodexCreateBracketRibFeature`, `CodexCreateBracketSecondFeaturePlaceholder`, `CodexCreateBracketSecondFeatureStagedSketch`, `CodexCreateExternalSketchProtrusion` | `SketchFeatureCreate.c`, `TestExtrude.c`, `UgSktExtrusionProtrusionExtSkt.c` | `ribs=1 experimental`, `ribs=2 disabled_known_crash_path`, `ribs=3 active_mainline` |
 | `through_hole` | 通孔, 孔, 打孔, through hole | `action=create_part` -> `action=create_through_hole` -> `action=save_model` | `pending_hole_feature_executor` | `SketchFeatureCreate.c`, `TestExtrude.c` | `planned` |
 | `save_model` | 保存, 另存, 输出模型 | `action=save_model;suggestedName={part_name}` | `ProMdlSave` | Creo Toolkit save flow | `ready` |
+| `equation_curve` | 方程曲线, curve from equation, 螺旋线轨迹 | `action=create_part` -> `action=create_equation_curve` -> `action=save_model` | `CodexCreateHelixEquationCurve`, `CodexCreateEquationCurveFeature`, `ProElemtreeFromXMLCreate` | `ProDtmCrv.h`, `ProElement.h` | `ready` |
 
 ## Reserved Extensions
 
@@ -248,6 +249,31 @@ Future agents should treat current-model open-path sketch creation as a fixed re
   `TestExtrude.c`, `TestSect.c`, `Ug3dSection.c`, `tkuse_Creo10000.pdf`
 
 Future custom shapes should extend this topology layer, not create a new sketch submission path.
+
+## Equation Curve Interface Contract
+
+Future agents should treat equation-driven datum curve creation as a packaged ready interface:
+
+- `create_equation_curve`
+  Use when the user wants:
+  create a datum curve feature from a parameter equation, typically as a later sweep trajectory.
+  Queue form:
+  `action=create_equation_curve;name={feature_name};radius={R};length={L};pitch={p};param_min={a};param_max={b}[;csys={csys_name}]`
+  Stable defaults:
+  `csys=PRT_CSYS_DEF`, `radius=0.7`, `length=4.5`, `pitch=0.3`, `param_min=0.0`, `param_max=1.0`
+  Stable equation rule:
+  1. replace `R/L/p` with numeric text before API write
+  2. keep `t` as the only variable
+  3. write one complete multiline `wstring` into `PRO_E_CRV_ENTER_EQUATION`
+  4. use `*360` in the angular term for `cos/sin`
+  Current stable expression:
+  `x=0.7000*cos((2*pi*4.5000/0.3000)*t*360)`
+  `y=0.7000*sin((2*pi*4.5000/0.3000)*t*360)`
+  `z=4.5000*t`
+  Current stable creation rule:
+  attempt hand-built public tree first, then XML fallback via `ProElemtreeFromXMLCreate(...)`
+  Official basis:
+  `ProDtmCrv.h`, `ProElement.h`
 
 Future agents should treat standalone sketch creation as a separate packaged capability, not as an accidental side-effect of extrusion:
 
