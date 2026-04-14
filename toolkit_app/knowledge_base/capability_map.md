@@ -36,6 +36,17 @@ Recommended queue order:
 3. secondary features or holes
 4. `save_model`
 
+## Queue Action Manual
+
+Canonical manual:
+
+- [C:\Users\诸卓成\Documents\Playground\toolkit_app\knowledge_base\docs_raw\playbooks\2026-04-11_creo_toolkit_queue_action_manual.md](C:\Users\诸卓成\Documents\Playground\toolkit_app\knowledge_base\docs_raw\playbooks\2026-04-11_creo_toolkit_queue_action_manual.md)
+
+Maintenance rule:
+
+- any queue action add/remove/rename/repackage must update the queue action manual in the same change
+- do not treat bridge refresh as complete until manual, capability map, and playbook index are synchronized
+
 ## Capability Matrix
 
 | Intent family | Common user phrasing | Middle actions | Bohr modules | Official basis | Status |
@@ -48,6 +59,7 @@ Recommended queue order:
 | `through_hole` | 通孔, 孔, 打孔, through hole | `action=create_part` -> `action=create_through_hole` -> `action=save_model` | `pending_hole_feature_executor` | `SketchFeatureCreate.c`, `TestExtrude.c` | `planned` |
 | `save_model` | 保存, 另存, 输出模型 | `action=save_model;suggestedName={part_name}` | `ProMdlSave` | Creo Toolkit save flow | `ready` |
 | `equation_curve` | 方程曲线, curve from equation, 螺旋线轨迹 | `action=create_part` -> `action=create_equation_curve` -> `action=save_model` | `CodexCreateHelixEquationCurve`, `CodexCreateEquationCurveFeature`, `ProElemtreeFromXMLCreate` | `ProDtmCrv.h`, `ProElement.h` | `ready` |
+| `equation_curve_sweep` | 扫描生成, 扫描切除, equation curve sweep, 螺旋扫描替代方案 | `action=create_part` -> `action=create_equation_curve` -> `action=create_equation_curve_sweep;operation={add|cut}` -> `action=save_model` | `CodexCreateEquationCurveSweep`, `CodexBuildSweepRootFromGuide`, `CodexBuildSweepFrameCompFromGuide`, `CodexBuildSweepProfileCompFromGuide` | `ProSweep.h`, `UgCreoSweepCreate.c` | `ready` |
 
 ## Reserved Extensions
 
@@ -274,6 +286,25 @@ Future agents should treat equation-driven datum curve creation as a packaged re
   attempt hand-built public tree first, then XML fallback via `ProElemtreeFromXMLCreate(...)`
   Official basis:
   `ProDtmCrv.h`, `ProElement.h`
+
+## Equation Curve Sweep Interface Contract
+
+Future agents should treat equation-curve-driven sweep as a packaged interface:
+
+- `create_equation_curve_sweep`
+  Use when the user wants:
+  create a sweep feature that reuses the previously created equation-curve feature as trajectory.
+  Queue form:
+  `action=create_equation_curve_sweep;operation={add|cut};profile={profile};radius={R}[;place_ref={plane}][;orient_ref={plane}][;pivot_ref={plane}][;flip={0|1}]`
+  Stable defaults:
+  `operation=cut`, `profile=triangle`, `radius=0.1495`, `place_ref=TOP`, `orient_ref=RIGHT`, `pivot_ref=FRONT`, `flip=0`
+  Parameter rule:
+  1. `trajectory_curve_feature_id` is implicit from the most recent `create_equation_curve`
+  2. internal code must resolve that feature id to a curve geomitem selection, not use the feature selection directly
+  3. `operation=add` maps to `PRO_FEAT_PROTRUSION + PRO_SWEEP_MATERIAL_ADD`
+  4. `operation=cut` maps to `PRO_FEAT_CUT + PRO_SWEEP_MATERIAL_REMOVE`
+  Official basis:
+  `ProSweep.h`, `UgCreoSweepCreate.c`
 
 Future agents should treat standalone sketch creation as a separate packaged capability, not as an accidental side-effect of extrusion:
 

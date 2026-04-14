@@ -45,64 +45,108 @@ static int CodexShowModelCommand(uiCmdCmdId command, uiCmdValue *p_value, void *
 
 static int CodexReadPendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value, void *p_push_command_data)
 {
-    FILE *file = fopen(CODEX_QUEUE_FILE, "r");
+    FILE *file = fopen(CODEX_ACTIONS_FILE, "r");
     char line[512];
+    char first_action[128] = "";
+    char second_action[128] = "";
     char part_name[128] = "";
-    char length[64] = "";
-    char width[64] = "";
-    char height[64] = "";
-    char hole_diameter[64] = "";
+    char suggested_name[128] = "";
+    int action_count = 0;
     wchar_t message[PRO_LINE_SIZE];
 
     if (file == NULL)
     {
-        CodexShowMessage(L"No pending copilot job found.");
-        return 0;
+        file = fopen(CODEX_QUEUE_FILE, "r");
+        if (file == NULL)
+        {
+            CodexShowMessage(L"No pending job found.");
+            return 0;
+        }
     }
 
     while (fgets(line, sizeof(line), file) != NULL)
     {
-        char *equals = strchr(line, '=');
-        char *value;
-        size_t len;
-
-        if (equals == NULL)
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
         {
-            continue;
-        }
-
-        *equals = '\0';
-        value = equals + 1;
-        len = strlen(value);
-        while (len > 0 && (value[len - 1] == '\n' || value[len - 1] == '\r'))
-        {
-            value[len - 1] = '\0';
+            line[len - 1] = '\0';
             len--;
         }
 
-        if (strcmp(line, "part_name") == 0)
+        if (strncmp(line, "action=", 7) == 0)
         {
-            strncpy(part_name, value, sizeof(part_name) - 1);
+            char action_name[128] = "";
+            CodexExtractActionValue(line, "action=", action_name, sizeof(action_name));
+            action_count++;
+            if (first_action[0] == '\0')
+            {
+                strncpy(first_action, action_name, sizeof(first_action) - 1);
+            }
+            else if (second_action[0] == '\0')
+            {
+                strncpy(second_action, action_name, sizeof(second_action) - 1);
+            }
+
+            if (strcmp(action_name, "create_part") == 0)
+            {
+                CodexExtractActionValue(line, "name=", part_name, sizeof(part_name));
+            }
+            else if (strcmp(action_name, "save_model") == 0 ||
+                     strcmp(action_name, "save_current_model") == 0)
+            {
+                CodexExtractActionValue(line, "suggestedName=", suggested_name, sizeof(suggested_name));
+            }
         }
-        else if (strcmp(line, "length") == 0)
+        else
         {
-            strncpy(length, value, sizeof(length) - 1);
-        }
-        else if (strcmp(line, "width") == 0)
-        {
-            strncpy(width, value, sizeof(width) - 1);
-        }
-        else if (strcmp(line, "height") == 0)
-        {
-            strncpy(height, value, sizeof(height) - 1);
-        }
-        else if (strcmp(line, "hole_diameter") == 0)
-        {
-            strncpy(hole_diameter, value, sizeof(hole_diameter) - 1);
+            char *equals = strchr(line, '=');
+            char *value;
+            if (equals == NULL) continue;
+            *equals = '\0';
+            value = equals + 1;
+            if (strcmp(line, "part_name") == 0)
+            {
+                strncpy(part_name, value, sizeof(part_name) - 1);
+            }
         }
     }
 
     fclose(file);
+
+    if (action_count > 0)
+    {
+        _snwprintf_s(
+            message,
+            PRO_LINE_SIZE,
+            _TRUNCATE,
+            L"Pending queue: %d actions, first=%hs%hs%hs",
+            action_count,
+            first_action[0] != '\0' ? first_action : "unknown",
+            second_action[0] != '\0' ? ", next=" : "",
+            second_action[0] != '\0' ? second_action : "");
+        if (part_name[0] != '\0')
+        {
+            size_t used = wcslen(message);
+            _snwprintf_s(
+                message + used,
+                PRO_LINE_SIZE - used,
+                _TRUNCATE,
+                L", part=%hs",
+                part_name);
+        }
+        else if (suggested_name[0] != '\0')
+        {
+            size_t used = wcslen(message);
+            _snwprintf_s(
+                message + used,
+                PRO_LINE_SIZE - used,
+                _TRUNCATE,
+                L", save=%hs",
+                suggested_name);
+        }
+        CodexShowMessage(message);
+        return 0;
+    }
 
     if (part_name[0] == '\0')
     {
@@ -110,30 +154,7 @@ static int CodexReadPendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value, v
         return 0;
     }
 
-    if (hole_diameter[0] != '\0')
-    {
-        swprintf(
-            message,
-            PRO_LINE_SIZE,
-            L"Pending job: %S %Sx%Sx%S with hole %S",
-            part_name,
-            length,
-            width,
-            height,
-            hole_diameter);
-    }
-    else
-    {
-        swprintf(
-            message,
-            PRO_LINE_SIZE,
-            L"Pending job: %S %Sx%Sx%S",
-            part_name,
-            length,
-            width,
-            height);
-    }
-
+    _snwprintf_s(message, PRO_LINE_SIZE, _TRUNCATE, L"Pending job: %hs", part_name);
     CodexShowMessage(message);
     return 0;
 }
@@ -265,6 +286,12 @@ typedef struct CodexQueuedActions
     char equation_curve_pitch[64];
     char equation_curve_param_min[64];
     char equation_curve_param_max[64];
+    char equation_curve_axis[8];       /* x, y, z - 默认y */
+    char equation_curve_handedness[8]; /* right, left - 默认right */
+    char equation_curve_start_phase[64]; /* 起始相位角(度) - 默认0 */
+    char sweep_direction_flip[8];      /* 0或1 - 默认0 */
+    char eq_sweep_operation[16];       /* add|cut */
+    char eq_sweep_is_protrusion[8];    /* 1=凸起, 0=切除 */
     char independent_section_json_file[PRO_PATH_SIZE];
     char independent_section_name[PRO_NAME_SIZE];
     int cut_action_count;
@@ -339,6 +366,12 @@ typedef struct CodexQueuedActions
     char round2_radius[64];
     char round3_radius[64];
     char chamfer_size[64];
+    char eq_sweep_profile_type[32];
+    char eq_sweep_profile_radius[64];
+    char eq_sweep_place_ref[64];
+    char eq_sweep_orient_ref[64];
+    char eq_sweep_pivot_ref[64];
+    char eq_sweep_depth[64];
     char export_edges_sorted_by_y[8];
     char reference_strategy[64];
     char save_name[128];
@@ -360,6 +393,7 @@ static const CodexCapabilitySpec CODEX_CAPABILITY_SPECS[] =
     {"test_helical_sweep_minimal_json", "helical_sweep_minimal_experiment", "ready", "Official ProSweep.h minimal incomplete sweep create experiment"},
     {"create_helical_seed_sketches_json", "helical_seed_sketches", "ready", "Current-model open-path sketch feature creation using projected references + line-length dim + autodim + regenerate"},
     {"create_equation_curve", "equation_curve", "ready", "ProDtmCrv curve-from-equation feature tree using reference csys + parameter equations"},
+    {"create_equation_curve_sweep", "equation_curve_sweep", "ready", "Sweep cut feature driven by equation curve trajectory using PRO_E_SWEEP_FRAME_COMP + curve collection"},
     {"create_independent_open_section_json", "independent_section_json_file", "ready", "UgSectModelCreate standalone 2D open section model (.sec) from JSON"},
     {"create_datum_plane", "datum_plane", "ready", "UgDatumCreate/TestDtmPln named planar reference offset plane"},
     {"create_origin_datum_plane", "origin_datum_plane", "ready", "TestDtmPln default csys-offset datum plane"},
@@ -761,6 +795,9 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
         CodexExtractActionValue(line, "pitch=", actions->equation_curve_pitch, sizeof(actions->equation_curve_pitch));
         CodexExtractActionValue(line, "param_min=", actions->equation_curve_param_min, sizeof(actions->equation_curve_param_min));
         CodexExtractActionValue(line, "param_max=", actions->equation_curve_param_max, sizeof(actions->equation_curve_param_max));
+        CodexExtractActionValue(line, "axis=", actions->equation_curve_axis, sizeof(actions->equation_curve_axis));
+        CodexExtractActionValue(line, "handedness=", actions->equation_curve_handedness, sizeof(actions->equation_curve_handedness));
+        CodexExtractActionValue(line, "start_phase_deg=", actions->equation_curve_start_phase, sizeof(actions->equation_curve_start_phase));
     }
     else if (strcmp(action, "create_independent_open_section_json") == 0)
     {
@@ -897,6 +934,18 @@ static void CodexQueuedActionsConsumeLine(CodexQueuedActions *actions, const cha
     {
         CodexExtractActionValue(line, "size=", actions->chamfer_size, sizeof(actions->chamfer_size));
     }
+    else if (strcmp(action, "create_equation_curve_sweep") == 0)
+    {
+        CodexExtractActionValue(line, "operation=", actions->eq_sweep_operation, sizeof(actions->eq_sweep_operation));
+        CodexExtractActionValue(line, "profile=", actions->eq_sweep_profile_type, sizeof(actions->eq_sweep_profile_type));
+        CodexExtractActionValue(line, "radius=", actions->eq_sweep_profile_radius, sizeof(actions->eq_sweep_profile_radius));
+        CodexExtractActionValue(line, "place_ref=", actions->eq_sweep_place_ref, sizeof(actions->eq_sweep_place_ref));
+        CodexExtractActionValue(line, "orient_ref=", actions->eq_sweep_orient_ref, sizeof(actions->eq_sweep_orient_ref));
+        CodexExtractActionValue(line, "pivot_ref=", actions->eq_sweep_pivot_ref, sizeof(actions->eq_sweep_pivot_ref));
+        CodexExtractActionValue(line, "depth=", actions->eq_sweep_depth, sizeof(actions->eq_sweep_depth));
+        CodexExtractActionValue(line, "flip=", actions->sweep_direction_flip, sizeof(actions->sweep_direction_flip));
+        CodexExtractActionValue(line, "is_protrusion=", actions->eq_sweep_is_protrusion, sizeof(actions->eq_sweep_is_protrusion));
+    }
     else if (strcmp(action, "export_edges_sorted_by_y") == 0)
     {
         strncpy(actions->export_edges_sorted_by_y, "1", sizeof(actions->export_edges_sorted_by_y) - 1);
@@ -981,6 +1030,7 @@ static int CodexIsSequentialPackagedAction(const char *action)
         strcmp(action, "test_helical_sweep_minimal_json") == 0 ||
         strcmp(action, "create_helical_seed_sketches_json") == 0 ||
         strcmp(action, "create_equation_curve") == 0 ||
+        strcmp(action, "create_equation_curve_sweep") == 0 ||
         strcmp(action, "create_independent_open_section_json") == 0;
 }
 
@@ -1618,6 +1668,60 @@ static ProError CodexExecuteSequentialPackagedAction(
         double pitch_value = CodexActionHasValue(actions->equation_curve_pitch) ? CodexActionToDouble(actions->equation_curve_pitch) : 0.3;
         double param_min_value = CodexActionHasValue(actions->equation_curve_param_min) ? CodexActionToDouble(actions->equation_curve_param_min) : 0.0;
         double param_max_value = CodexActionHasValue(actions->equation_curve_param_max) ? CodexActionToDouble(actions->equation_curve_param_max) : 1.0;
+        
+        /* 新增参数 */
+        const char *axis = CodexActionHasValue(actions->equation_curve_axis) ? actions->equation_curve_axis : "y";
+        const char *handedness = CodexActionHasValue(actions->equation_curve_handedness) ? actions->equation_curve_handedness : "right";
+        double start_phase_deg = CodexActionHasValue(actions->equation_curve_start_phase) ? CodexActionToDouble(actions->equation_curve_start_phase) : 0.0;
+        
+        /* 计算sign和phase */
+        double phase = start_phase_deg * 3.14159265358979323846 / 180.0;
+        double sign = (strcmp(handedness, "left") == 0) ? -1.0 : 1.0;
+        
+        /* 生成方程文本 */
+        char equation_text[512];
+        if (strcmp(axis, "y") == 0)
+        {
+            /* 绕Y轴: x=R*cos(...), y=L*t, z=sign*R*sin(...) */
+            snprintf(equation_text, sizeof(equation_text),
+                "x=%f*cos((%f/%f)*t*360+%f)\ny=%f*t\nz=%f*%f*sin((%f/%f)*t*360+%f)",
+                radius_value, length_value, pitch_value, phase,
+                length_value,
+                sign, radius_value, length_value, pitch_value, phase);
+        }
+        else if (strcmp(axis, "x") == 0)
+        {
+            /* 绕X轴: x=L*t, y=R*cos(...), z=sign*R*sin(...) */
+            snprintf(equation_text, sizeof(equation_text),
+                "x=%f*t\ny=%f*cos((%f/%f)*t*360+%f)\nz=%f*%f*sin((%f/%f)*t*360+%f)",
+                length_value,
+                radius_value, length_value, pitch_value, phase,
+                sign, radius_value, length_value, pitch_value, phase);
+        }
+        else
+        {
+            /* 绕Z轴 (默认): x=R*cos(...), y=sign*R*sin(...), z=L*t */
+            snprintf(equation_text, sizeof(equation_text),
+                "x=%f*cos((%f/%f)*t*360+%f)\ny=%f*%f*sin((%f/%f)*t*360+%f)\nz=%f*t",
+                radius_value, length_value, pitch_value, phase,
+                sign, radius_value, length_value, pitch_value, phase,
+                length_value);
+        }
+        
+        /* 打印调试日志 */
+        {
+            char param_log[512];
+            snprintf(param_log, sizeof(param_log),
+                "equation_axis=%s;equation_radius=%.3f;equation_length=%.3f;equation_pitch=%.3f;equation_handedness=%s;equation_start_phase_deg=%.3f",
+                axis, radius_value, length_value, pitch_value, handedness, start_phase_deg);
+            CodexAppendDebugFile(param_log);
+        }
+        
+        {
+            char eq_log[520];
+            snprintf(eq_log, sizeof(eq_log), "equation_text=%s", equation_text);
+            CodexAppendDebugFile(eq_log);
+        }
 
         memset(&curve_errors, 0, sizeof(curve_errors));
         CodexAppendDebugFile("stage=before_equation_curve_create");
@@ -1630,6 +1734,9 @@ static ProError CodexExecuteSequentialPackagedAction(
             pitch_value,
             param_min_value,
             param_max_value,
+            axis,
+            handedness,
+            start_phase_deg,
             &curve_errors,
             curve_debug,
             sizeof(curve_debug));
@@ -1653,6 +1760,68 @@ static ProError CodexExecuteSequentialPackagedAction(
             CodexAppendFeatureFailureSummary(summary, summary_size, "equation curve", curve_status, &curve_errors, curve_debug);
         }
         return curve_status;
+    }
+
+    if (CodexActionHasValue(actions->eq_sweep_profile_type) || CodexActionHasValue(actions->eq_sweep_profile_radius))
+    {
+        ProError sweep_status = PRO_TK_NO_ERROR;
+        ProErrorlist sweep_errors;
+        char sweep_debug[768] = "";
+        const char *sweep_profile = CodexActionHasValue(actions->eq_sweep_profile_type) ? actions->eq_sweep_profile_type : "circle";
+        double sweep_radius = CodexActionHasValue(actions->eq_sweep_profile_radius) ? CodexActionToDouble(actions->eq_sweep_profile_radius) : 2.0;
+        const char *sweep_place_ref = CodexActionHasValue(actions->eq_sweep_place_ref) ? actions->eq_sweep_place_ref : "TOP";
+        const char *sweep_orient_ref = CodexActionHasValue(actions->eq_sweep_orient_ref) ? actions->eq_sweep_orient_ref : "RIGHT";
+        const char *sweep_pivot_ref = CodexActionHasValue(actions->eq_sweep_pivot_ref) ? actions->eq_sweep_pivot_ref : "FRONT";
+        int sweep_direction_flip = CodexActionHasValue(actions->sweep_direction_flip) ? CodexActionToInt(actions->sweep_direction_flip) : 0;
+        int sweep_is_protrusion = 1;
+        const char *sweep_operation = CodexActionHasValue(actions->eq_sweep_operation) ? actions->eq_sweep_operation : "";
+
+        if (_stricmp(sweep_operation, "cut") == 0)
+        {
+            sweep_is_protrusion = 0;
+        }
+        else if (_stricmp(sweep_operation, "add") == 0)
+        {
+            sweep_is_protrusion = 1;
+        }
+        else if (CodexActionHasValue(actions->eq_sweep_is_protrusion))
+        {
+            sweep_is_protrusion = CodexActionToInt(actions->eq_sweep_is_protrusion);
+        }
+
+        memset(&sweep_errors, 0, sizeof(sweep_errors));
+        CodexAppendDebugFile("stage=before_equation_curve_sweep_create");
+        sweep_status = CodexCreateEquationCurveSweep(
+            solid,
+            sweep_profile,
+            sweep_radius,
+            sweep_place_ref,
+            sweep_orient_ref,
+            sweep_pivot_ref,
+            0.0,
+            sweep_direction_flip,
+            sweep_is_protrusion,
+            &sweep_errors,
+            sweep_debug,
+            sizeof(sweep_debug));
+        CodexAppendDebugFile("stage=after_equation_curve_sweep_create");
+        if (sweep_status == PRO_TK_NO_ERROR)
+        {
+            char fragment[256];
+            snprintf(
+                fragment,
+                sizeof(fragment),
+                "; equation curve sweep succeeded operation=%s profile=%s radius=%.3f",
+                sweep_is_protrusion ? "add" : "cut",
+                sweep_profile,
+                sweep_radius);
+            CodexAppendText(summary, summary_size, fragment);
+        }
+        else
+        {
+            CodexAppendFeatureFailureSummary(summary, summary_size, "equation curve sweep", sweep_status, &sweep_errors, sweep_debug);
+        }
+        return sweep_status;
     }
 
     if (CodexActionHasValue(actions->independent_section_json_file))
@@ -3507,6 +3676,9 @@ static int CodexExecutePendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value
         double pitch_value = CodexActionHasValue(actions.equation_curve_pitch) ? CodexActionToDouble(actions.equation_curve_pitch) : 0.3;
         double param_min_value = CodexActionHasValue(actions.equation_curve_param_min) ? CodexActionToDouble(actions.equation_curve_param_min) : 0.0;
         double param_max_value = CodexActionHasValue(actions.equation_curve_param_max) ? CodexActionToDouble(actions.equation_curve_param_max) : 1.0;
+        const char *axis = CodexActionHasValue(actions.equation_curve_axis) ? actions.equation_curve_axis : "y";
+        const char *handedness = CodexActionHasValue(actions.equation_curve_handedness) ? actions.equation_curve_handedness : "right";
+        double start_phase_deg = CodexActionHasValue(actions.equation_curve_start_phase) ? CodexActionToDouble(actions.equation_curve_start_phase) : 0.0;
 
         memset(&curve_errors, 0, sizeof(curve_errors));
         CodexAppendDebugFile("stage=before_equation_curve_create");
@@ -3519,6 +3691,9 @@ static int CodexExecutePendingJobCommand(uiCmdCmdId command, uiCmdValue *p_value
             pitch_value,
             param_min_value,
             param_max_value,
+            axis,
+            handedness,
+            start_phase_deg,
             &curve_errors,
             curve_debug,
             sizeof(curve_debug));

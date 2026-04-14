@@ -4,6 +4,8 @@ static int g_codex_last_helical_axis_feature_id = -1;
 static int g_codex_last_helical_path_feature_id = -1;
 static int g_codex_last_helical_profile_feature_id = -1;
 static int g_codex_last_equation_curve_feature_id = -1;
+static Pro3dPnt g_codex_last_equation_curve_start_point = {0.0, 0.0, 0.0};
+static int g_codex_last_equation_curve_start_point_valid = 0;
 
 static void CodexFormatFixed4Text(double value, char *buffer, size_t buffer_size)
 {
@@ -267,7 +269,27 @@ static ProError CodexCreateEquationCurveFeature(
     }
     if (status == PRO_TK_NO_ERROR)
     {
+        double radius_value = 0.0;
+        double length_value = 0.0;
+        double pitch_value = 0.0;
+        double angle_deg = 0.0;
+        double angle_rad = 0.0;
+
         g_codex_last_equation_curve_feature_id = feature.id;
+        g_codex_last_equation_curve_start_point_valid = 0;
+        if (equation_utf8 != NULL)
+        {
+            if (sscanf(equation_utf8, "x=%lf*cos((%lf/%lf)*t*360)", &radius_value, &length_value, &pitch_value) == 3 &&
+                pitch_value != 0.0)
+            {
+                angle_deg = (length_value / pitch_value) * param_min * 360.0;
+                angle_rad = angle_deg * 3.14159265358979323846 / 180.0;
+                g_codex_last_equation_curve_start_point[0] = radius_value * cos(angle_rad);
+                g_codex_last_equation_curve_start_point[1] = radius_value * sin(angle_rad);
+                g_codex_last_equation_curve_start_point[2] = length_value * param_min;
+                g_codex_last_equation_curve_start_point_valid = 1;
+            }
+        }
         CodexAppendText(stage_log, sizeof(stage_log), "; equation_curve_feature_created");
         CodexCheckpointDebug(stage_log);
     }
@@ -326,6 +348,9 @@ static ProError CodexCreateHelixEquationCurve(
     double pitch,
     double param_min,
     double param_max,
+    const char *axis,            /* "x", "y", "z" */
+    const char *handedness,      /* "right", "left" */
+    double start_phase_deg,      /* 起始相位角(度) */
     ProErrorlist *out_errors,
     char *debug_log,
     size_t debug_log_size)
@@ -333,28 +358,63 @@ static ProError CodexCreateHelixEquationCurve(
     char radius_text[64];
     char length_text[64];
     char pitch_text[64];
+    char phase_text[64];
+    char sign_text[16];
     char equation_buffer[512];
     const char *equation = equation_buffer;
     char equation_debug[1200];
+    double phase = start_phase_deg * 3.14159265358979323846 / 180.0;
+    double sign = (handedness != NULL && strcmp(handedness, "left") == 0) ? -1.0 : 1.0;
+    const char *use_axis = (axis != NULL && axis[0] != '\0') ? axis : "y";
 
     CodexFormatFixed4Text(radius, radius_text, sizeof(radius_text));
     CodexFormatFixed4Text(length_value, length_text, sizeof(length_text));
     CodexFormatFixed4Text(pitch, pitch_text, sizeof(pitch_text));
+    CodexFormatFixed4Text(phase, phase_text, sizeof(phase_text));
+    snprintf(sign_text, sizeof(sign_text), "%f", sign);
 
-    _snprintf_s(
-        equation_buffer,
-        sizeof(equation_buffer),
-        _TRUNCATE,
-        "x=%s*cos((%s/%s)*t*360)\n"
-        "y=%s*sin((%s/%s)*t*360)\n"
-        "z=%s*t",
-        radius_text,
-        length_text,
-        pitch_text,
-        radius_text,
-        length_text,
-        pitch_text,
-        length_text);
+    if (strcmp(use_axis, "y") == 0)
+    {
+        /* 绕Y轴: x=R*cos((2*pi*L/p)*t+phase), y=L*t, z=sign*R*sin((2*pi*L/p)*t+phase) */
+        _snprintf_s(
+            equation_buffer,
+            sizeof(equation_buffer),
+            _TRUNCATE,
+            "x=%s*cos((%s/%s)*t*360+%s)\n"
+            "y=%s*t\n"
+            "z=%s*%s*sin((%s/%s)*t*360+%s)",
+            radius_text, length_text, pitch_text, phase_text,
+            length_text,
+            sign_text, radius_text, length_text, pitch_text, phase_text);
+    }
+    else if (strcmp(use_axis, "x") == 0)
+    {
+        /* 绕X轴: x=L*t, y=R*cos((2*pi*L/p)*t+phase), z=sign*R*sin((2*pi*L/p)*t+phase) */
+        _snprintf_s(
+            equation_buffer,
+            sizeof(equation_buffer),
+            _TRUNCATE,
+            "x=%s*t\n"
+            "y=%s*cos((%s/%s)*t*360+%s)\n"
+            "z=%s*%s*sin((%s/%s)*t*360+%s)",
+            length_text,
+            radius_text, length_text, pitch_text, phase_text,
+            sign_text, radius_text, length_text, pitch_text, phase_text);
+    }
+    else
+    {
+        /* 绕Z轴: x=R*cos((2*pi*L/p)*t+phase), y=sign*R*sin((2*pi*L/p)*t+phase), z=L*t */
+        _snprintf_s(
+            equation_buffer,
+            sizeof(equation_buffer),
+            _TRUNCATE,
+            "x=%s*cos((%s/%s)*t*360+%s)\n"
+            "y=%s*%s*sin((%s/%s)*t*360+%s)\n"
+            "z=%s*t",
+            radius_text, length_text, pitch_text, phase_text,
+            sign_text, radius_text, length_text, pitch_text, phase_text,
+            length_text);
+    }
 
     snprintf(equation_debug, sizeof(equation_debug), "equation_curve_text=%s", equation);
     CodexAppendDebugFile(equation_debug);
@@ -1372,6 +1432,8 @@ static ProError CodexCreateRevolveCutFromNamedPlanes(
     ProSelection place_plane_tree_sel = NULL;
     ProSelection orient_plane_tree_sel = NULL;
     ProSelection proj_refs[2] = {NULL, NULL};
+    ProSelection proj_surface_sel = NULL;
+    ProSelection proj_edge_refs[2] = {NULL, NULL};
     ProSurface place_plane_surface = NULL;
     ProSurface orient_plane_surface = NULL;
     ProReference sketch_plane_ref = NULL;
@@ -1586,31 +1648,58 @@ static ProError CodexCreateRevolveCutFromNamedPlanes(
     CodexCheckpointDebug(stage_log);
     if (status != PRO_TK_NO_ERROR) goto cleanup;
 
-    status = CodexFindNamedProjectionPlaneSelection(solid, orient_plane_name, &proj_refs[0]);
-    CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_prepare_proj_ref0", status);
+    status = ProSectionEntityFromProjection(section, place_plane_sel, &projected_ref_ids[0]);
+    CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_project_ref0_place_plane", status);
     CodexCheckpointDebug(stage_log);
-    if (status == PRO_TK_NO_ERROR)
+    if (status != PRO_TK_NO_ERROR)
     {
-        status = ProSectionEntityFromProjection(section, proj_refs[0], &projected_ref_ids[0]);
-        CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_project_ref0", status);
+        status = CodexFindNamedProjectionPlaneSelection(solid, place_plane_name, &proj_refs[0]);
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_prepare_proj_ref0_fallback", status);
         CodexCheckpointDebug(stage_log);
-    }
-    if (status == PRO_TK_NO_ERROR)
-    {
-        status = CodexProjectSecondaryReferencePlane(
-            solid,
-            section,
-            place_plane_name,
-            orient_plane_name,
-            &projected_ref_ids[1]);
-        CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_project_ref1", status);
-        CodexCheckpointDebug(stage_log);
+        if (status == PRO_TK_NO_ERROR)
+        {
+            status = ProSectionEntityFromProjection(section, proj_refs[0], &projected_ref_ids[0]);
+            CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_project_ref0_fallback", status);
+            CodexCheckpointDebug(stage_log);
+        }
     }
     if (status != PRO_TK_NO_ERROR)
     {
-        CodexAppendText(stage_log, sizeof(stage_log), "; revolve_projection_optional_skip");
+        CodexAppendText(stage_log, sizeof(stage_log), "; revolve_projection_ref0_optional_skip");
         CodexCheckpointDebug(stage_log);
         status = PRO_TK_NO_ERROR;
+    }
+    if (status == PRO_TK_NO_ERROR)
+    {
+        ProError proj_surface_status = CodexFindLargestPlanarSurfaceAndEdges(
+            solid,
+            &proj_surface_sel,
+            &proj_edge_refs[0],
+            &proj_edge_refs[1]);
+        CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_find_projection_surface", proj_surface_status);
+        CodexCheckpointDebug(stage_log);
+        if (proj_surface_status == PRO_TK_NO_ERROR && proj_surface_sel != NULL)
+        {
+            proj_surface_status = ProSectionEntityFromProjection(section, proj_surface_sel, &projected_ref_ids[1]);
+            CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_project_ref1_surface", proj_surface_status);
+            CodexCheckpointDebug(stage_log);
+        }
+        if (proj_surface_status != PRO_TK_NO_ERROR)
+        {
+            proj_surface_status = CodexProjectSecondaryReferencePlane(
+                solid,
+                section,
+                place_plane_name,
+                orient_plane_name,
+                &projected_ref_ids[1]);
+            CodexAppendStageStatus(stage_log, sizeof(stage_log), "revolve_project_ref1_fallback", proj_surface_status);
+            CodexCheckpointDebug(stage_log);
+        }
+        if (proj_surface_status != PRO_TK_NO_ERROR)
+        {
+            CodexAppendText(stage_log, sizeof(stage_log), "; revolve_projection_ref1_optional_skip");
+            CodexCheckpointDebug(stage_log);
+        }
     }
 
     CodexInferLoadedRevolveProjectionAnchor(
@@ -1715,6 +1804,9 @@ cleanup:
     if (orient_plane_tree_sel != NULL) ProSelectionFree(&orient_plane_tree_sel);
     if (proj_refs[0] != NULL) ProSelectionFree(&proj_refs[0]);
     if (proj_refs[1] != NULL) ProSelectionFree(&proj_refs[1]);
+    if (proj_surface_sel != NULL) ProSelectionFree(&proj_surface_sel);
+    if (proj_edge_refs[0] != NULL) ProSelectionFree(&proj_edge_refs[0]);
+    if (proj_edge_refs[1] != NULL) ProSelectionFree(&proj_edge_refs[1]);
     if (place_plane_sel != NULL) ProSelectionFree(&place_plane_sel);
     if (orient_plane_sel != NULL) ProSelectionFree(&orient_plane_sel);
     return status;

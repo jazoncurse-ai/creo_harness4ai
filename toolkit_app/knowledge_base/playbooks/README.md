@@ -26,6 +26,9 @@ Only keep procedures that have been run successfully in Creo and confirmed with 
 - `2026-04-10_creo_toolkit_section_sketch_research_summary.md`
 - `2026-04-11_creo_toolkit_equation_curve_creation_debug_summary.md`
 - `2026-04-11_creo_toolkit_equation_curve_interface.md`
+- `2026-04-11_creo_toolkit_queue_action_manual.md`
+- `2026-04-14_creo_toolkit_equation_curve_sweep_interface.md`
+- `2026-04-14_screw_stage_template.md`
 
 ## Project Rules
 
@@ -36,6 +39,7 @@ Only keep procedures that have been run successfully in Creo and confirmed with 
 - Before implementing or modifying a Creo feature path, first map it to an official sample structure.
 - If no matching official sample structure is identified, do not improvise the element tree or creation flow in the main execution path.
 - Prefer stable rollback over speculative implementation when a path is not yet aligned to an official sample.
+- Any queue-action packaging or refresh must update the queue-action manual, capability map, and playbook index in the same change.
 - All sketch-stage work must follow the mandatory sketch stability rule before any profile geometry is committed.
 - For both packaged protrusion and packaged cut interfaces, projection references must be chosen relative to the active sketch plane and its orientation reference; never hard-code a global fallback plane without checking whether it is valid for the current sketch plane.
 - For packaged cut interfaces, `direction` and `material_side` are separate controls. Default cut direction may vary by face/reference, but default cut region must remain the interior of the closed sketch unless an explicit override is requested.

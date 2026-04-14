@@ -29,9 +29,40 @@ codebase easier to navigate.
   - runtime projection-context aware section finishing
 
 - `codex_sweep_ops.inc`
-  - sweep / helical-cut execution adapters
-  - isolated feature-tree builders for trajectory-driven sweep features
-  - single place to swap ordinary sweep vs staged 3D sweep implementations
+  - stable aggregator include for all sweep-related code
+  - keeps the bridge include path unchanged while delegating to `modules/sweep/`
+
+- `sweep/codex_sweep_decls.inc`
+  - sweep/helical function declarations
+  - shared top-level comments and module contract
+
+- `sweep/codex_sweep_helical_matrix.inc`
+  - helical XML/matrix probes
+  - helical first-create variant experiments
+
+- `sweep/codex_sweep_helical_core.inc`
+  - helical root builders
+  - helical section shell builders
+  - staged helical execution path
+
+- `sweep/codex_sweep_curve_cut.inc`
+  - legacy ordinary curve-driven sweep cut path
+  - minimal sweep experiments and compatibility code
+
+- `sweep/codex_sweep_profile_helpers.inc`
+  - profile section probes
+  - circle/triangle helpers
+  - section write/solve debug helpers
+
+- `sweep/codex_sweep_newtree_builders.inc`
+  - guide-driven active sweep builders
+  - root / frame / profile subtree construction
+  - extract-time `PRO_E_SKETCHER` pointer decoding
+
+- `sweep/codex_sweep_equation_sweep.inc`
+  - equation-curve-based active sweep orchestrator
+  - wires queue inputs into guide-compliant builders
+  - owns first-create / extract / redefine execution flow
 
 The top-level `codex_toolkit_bridge.c` now keeps shared includes,
 constants, low-level element-tree helpers, logging, prompt helpers,
